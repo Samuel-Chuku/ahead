@@ -26,7 +26,7 @@ export const eip3009Abi = parseAbi([
   "function receiveWithAuthorization(address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, uint8 v, bytes32 r, bytes32 s)",
 ]);
 
-/** ABI of contracts/src/Checkout.sol. */
+/** ABI of the starter kit's Checkout.sol (removed from contracts/). Kept until web/ and examples/ move to aheadCheckoutAbi. */
 export const checkoutAbi = parseAbi([
   "function token() view returns (address)",
   "function merchant() view returns (address)",

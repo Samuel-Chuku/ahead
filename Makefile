@@ -13,6 +13,8 @@ TUSD8       := 0x456569838f1d43009A91ebA4263147Afd7233483
 TUSD8_MM    := 0x4d4b7031D35B74215bebe33F6AF6e682Ea99d0b1
 # anvil's first default account (public test account, local chains only).
 ANVIL_0     := 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+# anvil's second default account: the default offer-signing agent, on local chains only.
+ANVIL_1     := 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
 AMOUNT      ?= 100
 # `make fork` runs under its own chain ID so wallets and signatures never mix it up with the real testnet.
 FORK_CHAIN  := 440050
@@ -47,25 +49,26 @@ anvil: ## Empty local chain (31337) with Aevum's EVM rules
 fork: ## Local copy of Aevum testnet on 127.0.0.1:8555 (chain 440050)
 	anvil --fork-url $(AEVUM_RPC) --hardfork shanghai --chain-id $(FORK_CHAIN) --port $(FORK_PORT)
 
-deploy-local: ## Deploy MockUSD8 + Checkout to `make anvil`
-	cd contracts && forge script script/Deploy.s.sol --rpc-url $(LOCAL_RPC) --broadcast --unlocked --sender $(ANVIL_0)
+deploy-local: ## Deploy MockUSD8 + AheadPool + AheadCheckout to `make anvil` (AGENT_ADDRESS optional)
+	cd contracts && AGENT_ADDRESS=$${AGENT_ADDRESS:-$(ANVIL_1)} forge script script/Deploy.s.sol --rpc-url $(LOCAL_RPC) --broadcast --unlocked --sender $(ANVIL_0)
 
 # Deploy from a random address nobody has the key for (anvil impersonates it), not from a public
 # anvil account. Otherwise the fork's contract addresses could be claimed on the real testnet by
 # anyone holding that public key.
-deploy-fork: ## Deploy Checkout (real tUSD8) to `make fork`
+deploy-fork: ## Deploy AheadPool + AheadCheckout (real tUSD8) to `make fork` (AGENT_ADDRESS optional)
 	@test "$$(cast chain-id --rpc-url $(FORK_RPC))" = "$(FORK_CHAIN)" || (echo "This only works on 'make fork'." && exit 1)
 	@DEPLOYER=$$(cast to-check-sum-address 0x$$(openssl rand -hex 20)); \
 	  cast rpc anvil_setBalance $$DEPLOYER 0x8ac7230489e80000 --rpc-url $(FORK_RPC) > /dev/null && \
 	  cast rpc anvil_impersonateAccount $$DEPLOYER --rpc-url $(FORK_RPC) > /dev/null && \
 	  echo "Deploying from throwaway address $$DEPLOYER (no private key exists for it)" && \
-	  cd contracts && MERCHANT=$${MERCHANT:-$(ANVIL_0)} forge script script/Deploy.s.sol --rpc-url $(FORK_RPC) --broadcast --unlocked --sender $$DEPLOYER
+	  cd contracts && AGENT_ADDRESS=$${AGENT_ADDRESS:-$(ANVIL_1)} forge script script/Deploy.s.sol --rpc-url $(FORK_RPC) --broadcast --unlocked --sender $$DEPLOYER
 
-deploy-aevum: ## Deploy Checkout to Aevum testnet. Needs ACCOUNT=<keystore name> (see README)
+deploy-aevum: ## Deploy Ahead to Aevum testnet. Needs ACCOUNT=<keystore name> and AGENT_ADDRESS
 	@test -n "$(ACCOUNT)" || (echo "Set ACCOUNT=<name>. Create one with: cast wallet import <name> --interactive" && exit 1)
+	@test -n "$(AGENT_ADDRESS)" || (echo "Set AGENT_ADDRESS=<the agent's address>." && exit 1)
 	cd contracts && forge script script/Deploy.s.sol --rpc-url $(AEVUM_RPC) --broadcast --legacy --account $(ACCOUNT)
 
-mint: ## `make anvil` only: mint AMOUNT MockUSD8 to TO. Needs CHECKOUT=<address>
+mint: ## `make anvil` only: mint AMOUNT MockUSD8 to TO. Needs CHECKOUT=<AheadCheckout address>
 	@test -n "$(TO)" -a -n "$(CHECKOUT)" || (echo "Usage: make mint TO=0x... CHECKOUT=0x... [AMOUNT=100]" && exit 1)
 	cast send $$(cast call $(CHECKOUT) "token()(address)" --rpc-url $(LOCAL_RPC)) "mint(address,uint256)" $(TO) $$(cast parse-units $(AMOUNT) 6) \
 	  --rpc-url $(LOCAL_RPC) --unlocked --from $(ANVIL_0) > /dev/null
