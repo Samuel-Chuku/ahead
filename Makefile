@@ -33,8 +33,10 @@ build: ## Compile contracts and check they are Shanghai-safe
 test: ## Unit tests (local, no network)
 	cd contracts && forge test --no-match-path 'test/fork/*' -vv
 
-test-fork: ## Tests against the real tUSD8 on a local fork of Aevum (no funds needed)
-	cd contracts && forge test --match-path 'test/fork/*' --fork-url $(AEVUM_RPC) -vv
+# FORK_URL=$(FORK_RPC) runs them against `make fork` (chain 440050) instead of forking Aevum in-process.
+FORK_URL    ?= $(AEVUM_RPC)
+test-fork: ## Tests against the real tUSD8 on a fork of Aevum (no funds needed). FORK_URL to override
+	cd contracts && forge test --match-path 'test/fork/*' --fork-url $(FORK_URL) -vv
 
 check: build test test-fork ## Everything CI runs
 	pnpm -r typecheck

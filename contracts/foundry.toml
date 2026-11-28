@@ -19,3 +19,12 @@ local = "http://127.0.0.1:8545"
 
 [fmt]
 line_length = 110
+
+[fuzz]
+runs = 1000
+
+[invariant]
+runs = 256
+depth = 128
+fail_on_revert = true
+show_metrics = true

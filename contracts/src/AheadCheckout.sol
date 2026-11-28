@@ -27,7 +27,11 @@ contract AheadCheckout is IAheadCheckout, ReentrancyGuard {
     event MerchantRegistered(address indexed merchant, address indexed payout);
     event PayoutChanged(address indexed merchant, address indexed oldPayout, address indexed newPayout);
     event Paid(
-        address indexed merchant, bytes32 indexed orderId, address indexed payer, uint256 amount, uint256 holdback
+        address indexed merchant,
+        bytes32 indexed orderId,
+        address indexed payer,
+        uint256 amount,
+        uint256 holdback
     );
 
     error ZeroAddress();
@@ -79,12 +83,18 @@ contract AheadCheckout is IAheadCheckout, ReentrancyGuard {
         bytes32 s
     ) external nonReentrant {
         _markPaid(merchant, orderId);
-        _receive(from, amount, validAfter, validBefore, authorizationNonce(merchant, orderId, amount), v, r, s);
+        _receive(
+            from, amount, validAfter, validBefore, authorizationNonce(merchant, orderId, amount), v, r, s
+        );
         _settle(merchant, orderId, from, amount);
     }
 
     /// @notice The EIP-3009 nonce a buyer signs to pay `amount` to `merchant` for `orderId`.
-    function authorizationNonce(address merchant, bytes32 orderId, uint256 amount) public view returns (bytes32) {
+    function authorizationNonce(address merchant, bytes32 orderId, uint256 amount)
+        public
+        view
+        returns (bytes32)
+    {
         return keccak256(abi.encode(address(this), merchant, orderId, amount));
     }
 
@@ -104,7 +114,11 @@ contract AheadCheckout is IAheadCheckout, ReentrancyGuard {
     }
 
     /// @notice How a sale of `amount` to `merchant` would be split right now.
-    function splitOf(address merchant, uint256 amount) public view returns (uint256 holdback, uint256 toMerchant) {
+    function splitOf(address merchant, uint256 amount)
+        public
+        view
+        returns (uint256 holdback, uint256 toMerchant)
+    {
         uint16 h = pool.holdbackBps(merchant);
         if (h > 0) {
             holdback = Math.mulDiv(amount, h, BPS);
@@ -131,9 +145,8 @@ contract AheadCheckout is IAheadCheckout, ReentrancyGuard {
         bytes32 r,
         bytes32 s
     ) private {
-        IERC3009(address(token)).receiveWithAuthorization(
-            from, address(this), amount, validAfter, validBefore, nonce, v, r, s
-        );
+        IERC3009(address(token))
+            .receiveWithAuthorization(from, address(this), amount, validAfter, validBefore, nonce, v, r, s);
     }
 
     function _settle(address merchant, bytes32 orderId, address payer, uint256 amount) private {
