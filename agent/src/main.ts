@@ -1,0 +1,76 @@
+import { serve } from "@hono/node-server";
+import { loadConfig } from "./config";
+import { aheadStreams, Indexer } from "./indexer/sync";
+import { createLogger } from "./log";
+import { RpcClient, viemReader } from "./rpc/client";
+import { createApp } from "./server";
+import { SqliteStore } from "./store/sqlite";
+
+const config = loadConfig();
+const log = createLogger(config.LOG_LEVEL);
+
+const rpc = new RpcClient(viemReader(config.RPC_URL, config.RPC_TIMEOUT_MS), {
+  timeoutMs: config.RPC_TIMEOUT_MS,
+  retries: config.RPC_RETRIES,
+  concurrency: config.RPC_CONCURRENCY,
+  perSecond: config.RPC_PER_SECOND,
+  breakerFailures: config.BREAKER_FAILURES,
+  breakerCooldownMs: config.BREAKER_COOLDOWN_MS,
+  maxBlockRange: config.MAX_BLOCK_RANGE,
+});
+
+// Fail fast if the RPC is on another chain than the config says (e.g. the real testnet instead of the fork).
+const chainId = await fetch(config.RPC_URL, {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] }),
+  signal: AbortSignal.timeout(config.RPC_TIMEOUT_MS),
+})
+  .then((r) => r.json() as Promise<{ result: string }>)
+  .then((j) => Number(BigInt(j.result)));
+if (chainId !== config.CHAIN_ID) {
+  log.fatal({ expected: config.CHAIN_ID, actual: chainId }, "RPC chain ID does not match CHAIN_ID");
+  process.exit(1);
+}
+
+const store = new SqliteStore(config.DB_PATH);
+const indexer = new Indexer(
+  rpc,
+  store,
+  aheadStreams(config.deployment, config.TRANSFER_LOOKBACK_BLOCKS),
+  {
+    confirmations: config.CONFIRMATIONS,
+    maxBlockRange: config.MAX_BLOCK_RANGE,
+    maxChunksPerTick: config.MAX_CHUNKS_PER_TICK,
+    reorgMargin: config.REORG_MARGIN,
+    maxLag: config.MAX_LAG,
+    tickMs: config.TICK_MS,
+  },
+  log,
+);
+
+log.info(
+  {
+    chainId,
+    checkout: config.deployment.checkout,
+    pool: config.deployment.pool,
+    token: config.deployment.token,
+    deployBlock: config.deployment.deployBlock.toString(),
+    db: config.DB_PATH,
+  },
+  "agent starting",
+);
+indexer.start();
+const server = serve({ fetch: createApp(indexer).fetch, port: config.PORT }, (info) =>
+  log.info({ port: info.port }, "http listening"),
+);
+
+const shutdown = async (signal: string) => {
+  log.info({ signal }, "shutting down");
+  server.close();
+  await indexer.stop();
+  await store.close();
+  process.exit(0);
+};
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
