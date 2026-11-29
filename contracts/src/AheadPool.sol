@@ -203,7 +203,8 @@ contract AheadPool is IAheadPool, EIP712, Ownable2Step, Pausable, ReentrancyGuar
     // -------------------------------------------------------------- merchants
 
     /// @notice Accepts an agent-signed offer and pays the principal to the caller's payout address.
-    /// @dev Checks run in the order of design doc 2.2, each with its own error.
+    /// @dev Checks run in a fixed order, each with its own error: pause, caller and advance status,
+    ///      agent, offer expiry, nonce, principal limits, fee/holdback/term bounds, liquidity.
     function acceptOffer(Offer calldata offer, bytes calldata sig) external whenNotPaused nonReentrant {
         bytes32 offerHash = _checkOffer(offer, sig);
         uint256 principal = offer.principal;

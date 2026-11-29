@@ -9,7 +9,7 @@ import {AheadPool} from "../src/AheadPool.sol";
 import {AheadCheckout} from "../src/AheadCheckout.sol";
 import {IAheadCheckout} from "../src/interfaces/IAheadCheckout.sol";
 
-/// Section 15 rows: access control, agent limits, replay across chains, state machine,
+/// Safety rules covered: access control, agent limits, replay across chains, state machine,
 /// donation attack, recovery after write-off, pause. Plus LP accounting basics.
 contract AheadPoolTest is AheadBase {
     address internal attacker = makeAddr("attacker");
@@ -152,7 +152,7 @@ contract AheadPoolTest is AheadBase {
         pool.unpause();
     }
 
-    // =========================================================== agent limits (2.2, in order)
+    // =========================================================== agent limits (acceptOffer checks, in order)
 
     function _expectAcceptRevert(AheadPool.Offer memory o, bytes memory sig, bytes4 err) internal {
         vm.prank(o.merchant);
@@ -344,7 +344,7 @@ contract AheadPoolTest is AheadBase {
         _expectAcceptRevert(o, _sign(o), AheadPool.InsufficientLiquidity.selector);
     }
 
-    /// One offer breaks every rule; fixing them one at a time must surface the errors in 2.2 order.
+    /// One offer breaks every rule; fixing them one at a time must surface the errors in the contract's check order.
     function test_AgentLimits_ChecksRunInDocOrder() public {
         _acceptDefault(merchant, 1.5e6); // gives `merchant` an open advance and uses 1.5e6 of exposure/daily
         vm.prank(lender);
@@ -473,7 +473,7 @@ contract AheadPoolTest is AheadBase {
         assertEq(pool.hashOffer(o), _digestFor(FORK_CHAIN, o));
     }
 
-    // =========================================================== state machine (2.3)
+    // =========================================================== state machine
 
     function _warpAndRefreshAgent(uint256 by) internal {
         vm.warp(block.timestamp + by);

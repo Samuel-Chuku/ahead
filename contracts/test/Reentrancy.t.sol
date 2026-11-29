@@ -71,7 +71,7 @@ contract PayoutAttacker is ITokenReceiver {
     }
 }
 
-/// Section 15 row: a malicious token or receiver hook cannot re-enter withdraw or payWithAuthorization.
+/// Safety rule covered: a malicious token or receiver hook cannot re-enter withdraw or payWithAuthorization.
 contract ReentrancyTest is Test {
     HookToken internal token;
     AheadPool internal pool;

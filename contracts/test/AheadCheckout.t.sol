@@ -7,7 +7,7 @@ import {AheadCheckout} from "../src/AheadCheckout.sol";
 import {IAheadPool} from "../src/interfaces/IAheadPool.sol";
 import {MockUSD8} from "../src/mocks/MockUSD8.sol";
 
-/// Section 15 rows: split conservation, nonce binding, order idempotency, edge amounts.
+/// Safety rules covered: split conservation, nonce binding, order idempotency, edge amounts.
 contract AheadCheckoutTest is AheadBase {
     address internal otherMerchant = makeAddr("otherMerchant");
     address internal otherPayout = makeAddr("otherPayout");

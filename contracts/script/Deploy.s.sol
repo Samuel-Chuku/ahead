@@ -7,7 +7,7 @@ import {AheadPool} from "../src/AheadPool.sol";
 import {AheadCheckout} from "../src/AheadCheckout.sol";
 import {MockUSD8} from "../src/mocks/MockUSD8.sol";
 
-/// @notice Deploys Ahead in the order from design doc 2.2: pool, checkout(pool), pool.setCheckout(checkout),
+/// @notice Deploys Ahead in this order: pool, checkout(pool), pool.setCheckout(checkout),
 ///         then pool.setAgent(AGENT_ADDRESS). The deployer becomes the pool owner.
 ///   - Aevum testnet and `make fork`: uses the real tUSD8.
 ///   - `make anvil` (chain 31337) only: deploys MockUSD8 first and mints 1,000 to the deployer.

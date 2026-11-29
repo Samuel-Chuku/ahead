@@ -8,7 +8,7 @@ import {AheadCheckout} from "../../src/AheadCheckout.sol";
 import {MockUSD8} from "../../src/mocks/MockUSD8.sol";
 import {AheadHandler} from "./AheadHandler.sol";
 
-/// Section 15 row: funds conservation, across random sequences of every state-changing action.
+/// Safety rule covered: funds conservation, across random sequences of every state-changing action.
 contract AheadInvariantTest is Test {
     MockUSD8 internal token;
     AheadPool internal pool;
