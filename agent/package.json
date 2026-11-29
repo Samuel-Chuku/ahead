@@ -1,0 +1,39 @@
+{
+  "name": "agent",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Ahead agent service: chain indexer and health endpoint (offers come in Phase 3), plus the demo scripts.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "dev": "tsx --env-file-if-exists=.env src/main.ts",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit --project anvil",
+    "test:fork": "vitest run --project fork",
+    "demo:wallets": "tsx --env-file-if-exists=.env src/demo/wallets.ts",
+    "demo:fund": "tsx --env-file-if-exists=.env src/demo/fund.ts",
+    "demo:register": "tsx --env-file-if-exists=.env src/demo/register.ts",
+    "demo:sales": "tsx --env-file-if-exists=.env src/demo/sales.ts",
+    "demo:recycle": "tsx --env-file-if-exists=.env src/demo/recycle.ts",
+    "demo:wash-setup": "tsx --env-file-if-exists=.env src/demo/wash-setup.ts"
+  },
+  "dependencies": {
+    "@aevum-kit/aevum": "workspace:*",
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.18",
+    "pino": "10.4.0",
+    "tsx": "4.23.15",
+    "viem": "2.57.12",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

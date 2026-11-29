@@ -1,0 +1,80 @@
+import { aheadDeployment } from "@aevum-kit/aevum";
+import { getAddress, isAddress, type Address } from "viem";
+import { z } from "zod";
+
+const int = (def: number, min = 0, max = Number.MAX_SAFE_INTEGER) =>
+  z.coerce.number().int().min(min).max(max).default(def);
+const address = z
+  .string()
+  .refine((s) => isAddress(s), "not an address")
+  .transform((s) => getAddress(s));
+
+const envSchema = z.object({
+  RPC_URL: z.url(),
+  CHAIN_ID: z.coerce.number().int().positive(),
+  DB_PATH: z.string().min(1).default("./data/ahead.sqlite"),
+  PORT: int(8787, 1, 65535),
+  LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"]).default("info"),
+
+  // Deployment. Defaults come from packages/aevum (addresses.ts) for CHAIN_ID; set these to override,
+  // e.g. after `make deploy-fork`, which gives new addresses on every run.
+  TOKEN_ADDRESS: address.optional(),
+  POOL_ADDRESS: address.optional(),
+  CHECKOUT_ADDRESS: address.optional(),
+  DEPLOY_BLOCK: z.coerce.bigint().nonnegative().optional(),
+
+  // Sync (design doc Section 18, item 7, D5).
+  CONFIRMATIONS: int(2),
+  MAX_BLOCK_RANGE: int(1000, 1, 1000),
+  MAX_CHUNKS_PER_TICK: int(20, 1),
+  TICK_MS: int(5000, 1),
+  REORG_MARGIN: int(20),
+  TRANSFER_LOOKBACK_BLOCKS: int(604_800),
+  MAX_LAG: int(30),
+
+  // RPC limits (D5).
+  RPC_TIMEOUT_MS: int(10_000, 1),
+  RPC_RETRIES: int(3, 0, 10),
+  RPC_CONCURRENCY: int(5, 1),
+  RPC_PER_SECOND: int(10, 1),
+  BREAKER_FAILURES: int(5, 1),
+  BREAKER_COOLDOWN_MS: int(30_000, 1),
+});
+
+export interface Deployment {
+  token: Address;
+  pool: Address;
+  checkout: Address;
+  deployBlock: bigint;
+}
+
+export type Config = Omit<
+  z.infer<typeof envSchema>,
+  "TOKEN_ADDRESS" | "POOL_ADDRESS" | "CHECKOUT_ADDRESS" | "DEPLOY_BLOCK"
+> & { deployment: Deployment };
+
+/** Parses the environment. Throws one error listing every missing or invalid value. */
+export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
+  // Empty values (as in .env.example) mean "use the default", not "0" or "".
+  const present = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined && v.trim() !== ""));
+  const parsed = envSchema.safeParse(present);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n");
+    throw new Error(`Invalid agent config:\n${problems}`);
+  }
+  const { TOKEN_ADDRESS, POOL_ADDRESS, CHECKOUT_ADDRESS, DEPLOY_BLOCK, ...rest } = parsed.data;
+  const known = aheadDeployment(rest.CHAIN_ID);
+  const token = TOKEN_ADDRESS ?? known?.token;
+  const pool = POOL_ADDRESS ?? known?.pool;
+  const checkout = CHECKOUT_ADDRESS ?? known?.checkout;
+  const deployBlock = DEPLOY_BLOCK ?? known?.deployBlock;
+  const missing = Object.entries({ TOKEN_ADDRESS: token, POOL_ADDRESS: pool, CHECKOUT_ADDRESS: checkout, DEPLOY_BLOCK: deployBlock })
+    .filter(([, v]) => v === undefined)
+    .map(([k]) => k);
+  if (missing.length > 0) {
+    throw new Error(
+      `Invalid agent config: no Ahead deployment known for chain ${rest.CHAIN_ID}; set ${missing.join(", ")}`,
+    );
+  }
+  return { ...rest, deployment: { token: token!, pool: pool!, checkout: checkout!, deployBlock: deployBlock! } };
+}
