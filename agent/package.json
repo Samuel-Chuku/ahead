@@ -20,7 +20,8 @@
     "demo:register": "tsx --env-file-if-exists=.env src/demo/register.ts",
     "demo:sales": "tsx --env-file-if-exists=.env src/demo/sales.ts",
     "demo:recycle": "tsx --env-file-if-exists=.env src/demo/recycle.ts",
-    "demo:wash-setup": "tsx --env-file-if-exists=.env src/demo/wash-setup.ts"
+    "demo:wash-setup": "tsx --env-file-if-exists=.env src/demo/wash-setup.ts",
+    "demo:daily": "tsx --env-file-if-exists=.env src/demo/daily.ts"
   },
   "dependencies": {
     "@aevum-kit/aevum": "workspace:*",
