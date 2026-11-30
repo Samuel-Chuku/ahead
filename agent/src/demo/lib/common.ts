@@ -5,6 +5,7 @@ import {
   aheadDeployments,
   erc20Abi,
   localAnvil,
+  TUSD8_ADDRESS,
   TUSD8_DECIMALS,
 } from "@aevum-kit/aevum";
 import {
@@ -73,8 +74,12 @@ function envAddress(name: string): Address | undefined {
   return getAddress(v);
 }
 
-/** RPC, chain check, deployment addresses and the wallet file, for one network. Never prints a key. */
-export async function connect(network: Network, opts: { yes?: boolean } = {}): Promise<Ctx> {
+/**
+ * RPC, chain check, deployment addresses and the wallet file, for one network. Never prints a key.
+ * `tokenOnly`: only tUSD8 is needed (demo:fund runs before the Ahead contracts are deployed), so a missing
+ * pool or checkout is only an error if something reads it.
+ */
+export async function connect(network: Network, opts: { yes?: boolean; tokenOnly?: boolean } = {}): Promise<Ctx> {
   const n = NETWORKS[network];
   const rpcUrl = process.env[n.rpcEnv]?.trim() || n.chain.rpcUrls.default.http[0]!;
   const chain: Chain = { ...n.chain, rpcUrls: { default: { http: [rpcUrl] } } };
@@ -86,10 +91,11 @@ export async function connect(network: Network, opts: { yes?: boolean } = {}): P
   const known = aheadDeployments[network];
   const checkout = envAddress("CHECKOUT_ADDRESS") ?? known?.checkout;
   const pool = envAddress("POOL_ADDRESS") ?? known?.pool;
-  const token = envAddress("TOKEN_ADDRESS") ?? known?.token;
-  if (!checkout || !pool || !token) {
-    throw new UsageError(`No Ahead deployment for ${network}. Set CHECKOUT_ADDRESS, POOL_ADDRESS and TOKEN_ADDRESS.`);
-  }
+  // On the fork and Aevum the token is always the real tUSD8; on local anvil it is the deployed MockUSD8.
+  const token = envAddress("TOKEN_ADDRESS") ?? known?.token ?? (network === "local" ? undefined : TUSD8_ADDRESS);
+  const missing = () =>
+    new UsageError(`No Ahead deployment for ${network}. Set CHECKOUT_ADDRESS, POOL_ADDRESS and TOKEN_ADDRESS.`);
+  if (!token || (!opts.tokenOnly && (!checkout || !pool))) throw missing();
   const wallets = loadWallets();
   const accounts = new Map<WalletName, PrivateKeyAccount>();
   const account = (name: WalletName) => {
@@ -109,8 +115,14 @@ export async function connect(network: Network, opts: { yes?: boolean } = {}): P
     rpcUrl,
     pub: pub as PublicClient,
     token,
-    checkout,
-    pool,
+    get checkout(): Address {
+      if (!checkout) throw missing();
+      return checkout;
+    },
+    get pool(): Address {
+      if (!pool) throw missing();
+      return pool;
+    },
     canWrite: actual !== AEVUM_CHAIN_ID || opts.yes === true,
     account,
     address: (name) => getAddress(wallets.wallets[name]?.address ?? account(name).address),

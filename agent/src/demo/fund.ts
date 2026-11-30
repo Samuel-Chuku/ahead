@@ -106,7 +106,7 @@ function castFund(ctx: Ctx, legs: Leg[]): void {
 cli(async () => {
   const { values } = parseArgs({ options: { network: { type: "string" }, yes: { type: "boolean", default: false } } });
   const network = parseNetwork(values.network);
-  const ctx = await connect(network, { yes: values.yes });
+  const ctx = await connect(network, { yes: values.yes, tokenOnly: true });
   const legs = await missingLegs(ctx);
   console.log(`Network ${network} (chain ${ctx.chainId}), token ${ctx.token}\n`);
   printPlan(legs);
