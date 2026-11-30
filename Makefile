@@ -49,8 +49,10 @@ anvil: ## Empty local chain (31337) with Aevum's EVM rules
 fork: ## Local copy of Aevum testnet on 127.0.0.1:8555 (chain 440050)
 	anvil --fork-url $(AEVUM_RPC) --hardfork shanghai --chain-id $(FORK_CHAIN) --port $(FORK_PORT)
 
+# --slow sends one transaction at a time. Without it, forge --unlocked on anvil sometimes leaves a nonce
+# gap and the deploy hangs forever (2 in 10 runs).
 deploy-local: ## Deploy MockUSD8 + AheadPool + AheadCheckout to `make anvil` (AGENT_ADDRESS optional)
-	cd contracts && AGENT_ADDRESS=$${AGENT_ADDRESS:-$(ANVIL_1)} forge script script/Deploy.s.sol --rpc-url $(LOCAL_RPC) --broadcast --unlocked --sender $(ANVIL_0)
+	cd contracts && AGENT_ADDRESS=$${AGENT_ADDRESS:-$(ANVIL_1)} forge script script/Deploy.s.sol --rpc-url $(LOCAL_RPC) --broadcast --slow --unlocked --sender $(ANVIL_0)
 
 # Deploy from a random address nobody has the key for (anvil impersonates it), not from a public
 # anvil account. Otherwise the fork's contract addresses could be claimed on the real testnet by
@@ -61,7 +63,7 @@ deploy-fork: ## Deploy AheadPool + AheadCheckout (real tUSD8) to `make fork` (AG
 	  cast rpc anvil_setBalance $$DEPLOYER 0x8ac7230489e80000 --rpc-url $(FORK_RPC) > /dev/null && \
 	  cast rpc anvil_impersonateAccount $$DEPLOYER --rpc-url $(FORK_RPC) > /dev/null && \
 	  echo "Deploying from throwaway address $$DEPLOYER (no private key exists for it)" && \
-	  cd contracts && AGENT_ADDRESS=$${AGENT_ADDRESS:-$(ANVIL_1)} forge script script/Deploy.s.sol --rpc-url $(FORK_RPC) --broadcast --unlocked --sender $$DEPLOYER
+	  cd contracts && AGENT_ADDRESS=$${AGENT_ADDRESS:-$(ANVIL_1)} forge script script/Deploy.s.sol --rpc-url $(FORK_RPC) --broadcast --slow --unlocked --sender $$DEPLOYER
 
 deploy-aevum: ## Deploy Ahead to Aevum testnet. Needs ACCOUNT=<keystore name> and AGENT_ADDRESS
 	@test -n "$(ACCOUNT)" || (echo "Set ACCOUNT=<name>. Create one with: cast wallet import <name> --interactive" && exit 1)
