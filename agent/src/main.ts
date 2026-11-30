@@ -6,7 +6,14 @@ import { RpcClient, viemReader } from "./rpc/client";
 import { createApp } from "./server";
 import { SqliteStore } from "./store/sqlite";
 
-const config = loadConfig();
+let config: ReturnType<typeof loadConfig>;
+try {
+  config = loadConfig();
+} catch (err) {
+  // One readable message (it lists every bad value), not a stack trace, in `docker compose logs`.
+  console.error((err as Error).message);
+  process.exit(1);
+}
 const log = createLogger(config.LOG_LEVEL);
 
 const rpc = new RpcClient(viemReader(config.RPC_URL, config.RPC_TIMEOUT_MS), {

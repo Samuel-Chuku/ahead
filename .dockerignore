@@ -1,0 +1,14 @@
+**/node_modules
+**/.env*
+!**/.env.example
+.git
+briefs
+scratch
+docs
+contracts
+web
+examples
+tools
+agent/data
+agent/test
+**/*.sqlite*

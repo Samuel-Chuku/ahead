@@ -1,0 +1,11 @@
+# Local development only: points the container at `make fork` on this machine (127.0.0.1:8555).
+# Docker Desktop forwards host.docker.internal to the host's localhost. On plain Docker Engine (Linux),
+# host-gateway is the bridge address instead, so start the fork listening on it:
+#   anvil --fork-url https://rpc-test.qday.info --hardfork shanghai --chain-id 440050 --port 8555 --host 0.0.0.0
+services:
+  agent:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      RPC_URL: ${RPC_URL:-http://host.docker.internal:8555}
+      CHAIN_ID: ${CHAIN_ID:-440050}

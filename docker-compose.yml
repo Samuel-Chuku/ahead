@@ -1,0 +1,26 @@
+# Ahead agent service (indexer + /health; offers come in Phase 3). Settings come from ./.env (git-ignored);
+# see agent/.env.example for every variable. RPC_URL and CHAIN_ID are required: the agent exits at
+# startup, naming each missing value, without them. Against `make fork` on this machine, add the fork override:
+#   docker compose -f docker-compose.yml -f docker-compose.fork.yml up -d --build
+services:
+  agent:
+    build:
+      context: .
+      dockerfile: agent/Dockerfile
+    restart: unless-stopped
+    environment:
+      RPC_URL: ${RPC_URL:-}
+      CHAIN_ID: ${CHAIN_ID:-}
+      TOKEN_ADDRESS: ${TOKEN_ADDRESS:-}
+      POOL_ADDRESS: ${POOL_ADDRESS:-}
+      CHECKOUT_ADDRESS: ${CHECKOUT_ADDRESS:-}
+      DEPLOY_BLOCK: ${DEPLOY_BLOCK:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TRANSFER_LOOKBACK_BLOCKS: ${TRANSFER_LOOKBACK_BLOCKS:-}
+    volumes:
+      - ahead-data:/data
+    ports:
+      - "127.0.0.1:${AGENT_PORT:-8787}:8787"  # host port; AGENT_PORT if 8787 is taken
+
+volumes:
+  ahead-data:
