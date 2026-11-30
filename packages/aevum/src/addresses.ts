@@ -12,13 +12,18 @@ export interface AheadDeployment {
 
 /**
  * Ahead contracts per network, keyed by chain ID. Fill a slot from the addresses `make deploy-*` prints.
- *  - aevum (44005): not deployed yet.
+ *  - aevum (44005): deployed 2026-11-30 by `make deploy-aevum`; source verified on the explorer.
  *  - fork (440050): `make deploy-fork` uses a fresh throwaway deployer each run, so these change on every
  *    deploy and after restarting `make fork`. Update them after each run.
  *  - local (31337): `make deploy-local` on a fresh `make anvil` always gives these addresses.
  */
 export const aheadDeployments: Record<"aevum" | "fork" | "local", AheadDeployment | undefined> = {
-  aevum: undefined,
+  aevum: {
+    token: TUSD8_ADDRESS,
+    pool: "0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA",
+    checkout: "0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037",
+    deployBlock: 4531473n,
+  },
   fork: {
     token: TUSD8_ADDRESS,
     pool: "0xd5fFEA00185845270059abaa77De029eF19fBD89",
