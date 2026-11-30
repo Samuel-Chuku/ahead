@@ -1,0 +1,187 @@
+import {
+  aevumFork,
+  aevumTestnet,
+  aheadCheckoutAbi,
+  aheadDeployments,
+  erc20Abi,
+  localAnvil,
+  TUSD8_DECIMALS,
+} from "@aevum-kit/aevum";
+import {
+  createPublicClient,
+  createWalletClient,
+  formatUnits,
+  getAddress,
+  http,
+  isAddress,
+  parseUnits,
+  type Address,
+  type Chain,
+  type Hex,
+  type PublicClient,
+} from "viem";
+import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
+import { loadWallets, type WalletName } from "./wallets";
+
+export type Network = "local" | "fork" | "aevum";
+
+export const NETWORKS: Record<Network, { chain: Chain; chainId: number; rpcEnv: string }> = {
+  local: { chain: localAnvil, chainId: 31337, rpcEnv: "LOCAL_RPC" },
+  fork: { chain: aevumFork, chainId: 440050, rpcEnv: "FORK_RPC" },
+  aevum: { chain: aevumTestnet, chainId: 44005, rpcEnv: "AEVUM_RPC" },
+};
+
+export const AEVUM_CHAIN_ID = 44005;
+
+export const fmt = (raw: bigint) => formatUnits(raw, TUSD8_DECIMALS);
+export const usd = (s: string) => parseUnits(s, TUSD8_DECIMALS);
+
+export function parseNetwork(v: string | undefined): Network {
+  const n = (v ?? "fork") as Network;
+  if (!(n in NETWORKS)) throw new UsageError(`--network must be local, fork or aevum (got ${v})`);
+  return n;
+}
+
+export class UsageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UsageError";
+  }
+}
+
+export interface Ctx {
+  network: Network;
+  chain: Chain;
+  chainId: number;
+  rpcUrl: string;
+  pub: PublicClient;
+  token: Address;
+  checkout: Address;
+  pool: Address;
+  /** True when writes may be sent. On Aevum (44005) only with --yes. */
+  canWrite: boolean;
+  account(name: WalletName): PrivateKeyAccount;
+  address(name: WalletName): Address;
+}
+
+function envAddress(name: string): Address | undefined {
+  const v = process.env[name]?.trim();
+  if (!v) return undefined;
+  if (!isAddress(v)) throw new UsageError(`${name} is not an address`);
+  return getAddress(v);
+}
+
+/** RPC, chain check, deployment addresses and the wallet file, for one network. Never prints a key. */
+export async function connect(network: Network, opts: { yes?: boolean } = {}): Promise<Ctx> {
+  const n = NETWORKS[network];
+  const rpcUrl = process.env[n.rpcEnv]?.trim() || n.chain.rpcUrls.default.http[0]!;
+  const chain: Chain = { ...n.chain, rpcUrls: { default: { http: [rpcUrl] } } };
+  const pub = createPublicClient({ chain, transport: http(rpcUrl, { retryCount: 1, timeout: 10_000 }) });
+  const actual = await pub.getChainId();
+  if (actual !== n.chainId) {
+    throw new UsageError(`${rpcUrl} is chain ${actual}, but --network ${network} expects ${n.chainId}`);
+  }
+  const known = aheadDeployments[network];
+  const checkout = envAddress("CHECKOUT_ADDRESS") ?? known?.checkout;
+  const pool = envAddress("POOL_ADDRESS") ?? known?.pool;
+  const token = envAddress("TOKEN_ADDRESS") ?? known?.token;
+  if (!checkout || !pool || !token) {
+    throw new UsageError(`No Ahead deployment for ${network}. Set CHECKOUT_ADDRESS, POOL_ADDRESS and TOKEN_ADDRESS.`);
+  }
+  const wallets = loadWallets();
+  const accounts = new Map<WalletName, PrivateKeyAccount>();
+  const account = (name: WalletName) => {
+    let a = accounts.get(name);
+    if (!a) {
+      const w = wallets.wallets[name];
+      if (!w) throw new UsageError(`wallet ${name} is missing from the wallet file`);
+      a = privateKeyToAccount(w.privateKey as Hex);
+      accounts.set(name, a);
+    }
+    return a;
+  };
+  return {
+    network,
+    chain,
+    chainId: actual,
+    rpcUrl,
+    pub: pub as PublicClient,
+    token,
+    checkout,
+    pool,
+    canWrite: actual !== AEVUM_CHAIN_ID || opts.yes === true,
+    account,
+    address: (name) => getAddress(wallets.wallets[name]?.address ?? account(name).address),
+  };
+}
+
+/** Throws unless writes are allowed. On Aevum testnet that needs an explicit --yes. */
+export function assertCanWrite(ctx: Ctx, what: string): void {
+  if (!ctx.canWrite) {
+    throw new UsageError(`${what} would send transactions to Aevum testnet (44005). Re-run with --yes to do that.`);
+  }
+}
+
+export function balanceOf(ctx: Ctx, who: Address): Promise<bigint> {
+  return ctx.pub.readContract({ address: ctx.token, abi: erc20Abi, functionName: "balanceOf", args: [who] });
+}
+
+export function orderPaid(ctx: Ctx, merchant: Address, orderId: Hex): Promise<boolean> {
+  return ctx.pub.readContract({ address: ctx.checkout, abi: aheadCheckoutAbi, functionName: "orderPaid", args: [merchant, orderId] });
+}
+
+/** A wallet client for one demo wallet. Legacy transactions, which Aevum handles best. */
+export function walletFor(ctx: Ctx, name: WalletName) {
+  return createWalletClient({ account: ctx.account(name), chain: ctx.chain, transport: http(ctx.rpcUrl, { retryCount: 1, timeout: 10_000 }) });
+}
+
+/** Sends a tUSD8 transfer from a demo wallet and waits (≤ 30 s) for it to succeed. */
+export async function sendToken(ctx: Ctx, from: WalletName, to: Address, amount: bigint): Promise<Hex> {
+  assertCanWrite(ctx, "a token transfer");
+  const w = walletFor(ctx, from);
+  const hash = await w.writeContract({ address: ctx.token, abi: erc20Abi, functionName: "transfer", args: [to, amount], type: "legacy" });
+  await waitOk(ctx, hash);
+  return hash;
+}
+
+export async function waitOk(ctx: Ctx, hash: Hex): Promise<void> {
+  const r = await ctx.pub.waitForTransactionReceipt({ hash, timeout: 30_000 });
+  if (r.status !== "success") throw new Error(`transaction ${hash} reverted`);
+}
+
+/** Tops each target up to `target` tUSD8 from `from`, in order, while `from` has funds. Returns what was sent. */
+export async function topUp(
+  ctx: Ctx,
+  from: WalletName,
+  targets: WalletName[],
+  target: bigint,
+  log: (line: string) => void = console.log,
+): Promise<{ to: WalletName; amount: bigint; hash: Hex }[]> {
+  const sent: { to: WalletName; amount: bigint; hash: Hex }[] = [];
+  let available = await balanceOf(ctx, ctx.address(from));
+  for (const t of targets) {
+    const have = await balanceOf(ctx, ctx.address(t));
+    const need = target > have ? target - have : 0n;
+    const amount = need < available ? need : available;
+    if (amount === 0n) {
+      log(`  ${t}: ${fmt(have)} tUSD8${need > 0n ? ` (short ${fmt(need)}, ${from} is empty)` : ", already funded"}`);
+      continue;
+    }
+    const hash = await sendToken(ctx, from, ctx.address(t), amount);
+    available -= amount;
+    sent.push({ to: t, amount, hash });
+    log(`  ${from} -> ${t}: ${fmt(amount)} tUSD8  ${hash}`);
+  }
+  return sent;
+}
+
+/** Runs a CLI main: usage errors print one line and exit 2; other errors exit 1. */
+export function cli(main: () => Promise<void>): void {
+  main().then(
+    () => process.exit(Number(process.exitCode ?? 0)),
+    (err: Error) => {
+      console.error(err instanceof UsageError ? `error: ${err.message}` : `error: ${err.message.split("\n")[0]}`);
+      process.exit(err instanceof UsageError ? 2 : 1);
+    },
+  );
+}
