@@ -8,7 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { createWalletClient, formatEther, http, parseAbi, parseEther, type Address } from "viem";
-import { balanceOf, cli, connect, fmt, parseNetwork, topUp, usd, waitOk, type Ctx } from "./lib/common";
+import { balanceOf, cli, connect, fmt, legacyFees, parseNetwork, topUp, usd, waitOk, type Ctx } from "./lib/common";
 import { BUYER_TUSD8, DEPLOYER_LEGS } from "./lib/plan";
 import { GOOD_BUYERS, type WalletName } from "./lib/wallets";
 
@@ -76,7 +76,7 @@ async function cheatFund(ctx: Ctx, legs: Leg[]): Promise<void> {
     await anvil(ctx, "anvil_setBalance", [minter, "0x56BC75E2D63100000"]);
     const total = legs.reduce((a, l) => a + l.tusd8, 0n);
     if (total > 0n) {
-      await waitOk(ctx, await w.writeContract({ address: ctx.token, abi: mintAbi, functionName: "configureMinter", args: [minter, total] }));
+      await waitOk(ctx, await w.writeContract({ address: ctx.token, abi: mintAbi, functionName: "configureMinter", args: [minter, total], ...(await legacyFees(ctx)) }));
     }
   }
   for (const l of legs) {
@@ -85,7 +85,7 @@ async function cheatFund(ctx: Ctx, legs: Leg[]): Promise<void> {
       await anvil(ctx, "anvil_setBalance", [l.address, `0x${(now + l.gas).toString(16)}`]);
     }
     if (l.tusd8 > 0n) {
-      await waitOk(ctx, await w.writeContract({ address: ctx.token, abi: mintAbi, functionName: "mint", args: [l.address, l.tusd8] }));
+      await waitOk(ctx, await w.writeContract({ address: ctx.token, abi: mintAbi, functionName: "mint", args: [l.address, l.tusd8], ...(await legacyFees(ctx)) }));
     }
   }
   if (ctx.network === "fork") await anvil(ctx, "anvil_stopImpersonatingAccount", [minter]);

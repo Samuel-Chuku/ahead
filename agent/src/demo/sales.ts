@@ -6,7 +6,7 @@
 import { aheadCheckoutAbi } from "@aevum-kit/aevum";
 import { parseArgs } from "node:util";
 import type { Hex } from "viem";
-import { assertCanWrite, balanceOf, cli, connect, orderPaid, parseNetwork, UsageError, waitOk, walletFor, type Ctx } from "./lib/common";
+import { assertCanWrite, balanceOf, cli, connect, legacyFees, orderPaid, parseNetwork, UsageError, waitOk, walletFor, type Ctx } from "./lib/common";
 import { runSales, SalesUsageError, validateSalesOptions, type PayArgs, type SalesChain } from "./lib/sales";
 import { GOOD_BUYERS, WASH_BUYERS } from "./lib/wallets";
 
@@ -18,7 +18,7 @@ function directSubmit(ctx: Ctx): SalesChain["submit"] {
       abi: aheadCheckoutAbi,
       functionName: "payWithAuthorization",
       args: [a.merchant, a.orderId, a.from, a.amount, a.validAfter, a.validBefore, a.v, a.r, a.s],
-      type: "legacy",
+      ...(await legacyFees(ctx)),
     });
     try {
       await waitOk(ctx, hash);

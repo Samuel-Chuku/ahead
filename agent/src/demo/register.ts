@@ -2,7 +2,7 @@
 // Registers merchant-good and merchant-wash on the checkout, each paid out to itself. Skips one already registered.
 import { aheadCheckoutAbi } from "@aevum-kit/aevum";
 import { parseArgs } from "node:util";
-import { assertCanWrite, cli, connect, parseNetwork, waitOk, walletFor } from "./lib/common";
+import { assertCanWrite, cli, connect, legacyFees, parseNetwork, waitOk, walletFor } from "./lib/common";
 import type { WalletName } from "./lib/wallets";
 
 cli(async () => {
@@ -26,7 +26,7 @@ cli(async () => {
       abi: aheadCheckoutAbi,
       functionName: "registerMerchant",
       args: [merchant],
-      type: "legacy",
+      ...(await legacyFees(ctx)),
     });
     await waitOk(ctx, hash);
     console.log(`  ${name} ${merchant}: registered  ${hash}`);

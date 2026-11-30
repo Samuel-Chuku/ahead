@@ -10,10 +10,12 @@ import {
 import {
   createPublicClient,
   createWalletClient,
+  formatGwei,
   formatUnits,
   getAddress,
   http,
   isAddress,
+  parseGwei,
   parseUnits,
   type Address,
   type Chain,
@@ -130,6 +132,21 @@ export function orderPaid(ctx: Ctx, merchant: Address, orderId: Hex): Promise<bo
   return ctx.pub.readContract({ address: ctx.checkout, abi: aheadCheckoutAbi, functionName: "orderPaid", args: [merchant, orderId] });
 }
 
+/**
+ * Gas for one demo transaction: legacy, at exactly the node's eth_gasPrice. Not viem's default, which adds
+ * 20%: on a quiet chain the node's price suggestion follows recent transactions, so +20% on every send
+ * compounds (1 gwei became 7.4 gwei after 11 sales on the fork, and drained the relayer after 25).
+ * Refuses to send above MAX_GAS_PRICE_GWEI (default 5), so a runaway price stops the script instead of the budget.
+ */
+export async function legacyFees(ctx: Ctx): Promise<{ type: "legacy"; gasPrice: bigint }> {
+  const gasPrice = await ctx.pub.getGasPrice();
+  const cap = parseGwei(process.env.MAX_GAS_PRICE_GWEI?.trim() || "5");
+  if (gasPrice > cap) {
+    throw new Error(`gas price ${formatGwei(gasPrice)} gwei is above MAX_GAS_PRICE_GWEI (${formatGwei(cap)} gwei); not sending`);
+  }
+  return { type: "legacy", gasPrice };
+}
+
 /** A wallet client for one demo wallet. Legacy transactions, which Aevum handles best. */
 export function walletFor(ctx: Ctx, name: WalletName) {
   return createWalletClient({ account: ctx.account(name), chain: ctx.chain, transport: http(ctx.rpcUrl, { retryCount: 1, timeout: 10_000 }) });
@@ -139,7 +156,7 @@ export function walletFor(ctx: Ctx, name: WalletName) {
 export async function sendToken(ctx: Ctx, from: WalletName, to: Address, amount: bigint): Promise<Hex> {
   assertCanWrite(ctx, "a token transfer");
   const w = walletFor(ctx, from);
-  const hash = await w.writeContract({ address: ctx.token, abi: erc20Abi, functionName: "transfer", args: [to, amount], type: "legacy" });
+  const hash = await w.writeContract({ address: ctx.token, abi: erc20Abi, functionName: "transfer", args: [to, amount], ...(await legacyFees(ctx)) });
   await waitOk(ctx, hash);
   return hash;
 }
