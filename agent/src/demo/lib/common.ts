@@ -83,7 +83,8 @@ export async function connect(network: Network, opts: { yes?: boolean; tokenOnly
   const n = NETWORKS[network];
   const rpcUrl = process.env[n.rpcEnv]?.trim() || n.chain.rpcUrls.default.http[0]!;
   const chain: Chain = { ...n.chain, rpcUrls: { default: { http: [rpcUrl] } } };
-  const pub = createPublicClient({ chain, transport: http(rpcUrl, { retryCount: 1, timeout: 10_000 }) });
+  // Reads retry 4 times with backoff (1, 2, 4, 8 s): Aevum's public RPC has short outages. Reads are safe to repeat.
+  const pub = createPublicClient({ chain, transport: http(rpcUrl, { retryCount: 4, retryDelay: 1_000, timeout: 15_000 }) });
   const actual = await pub.getChainId();
   if (actual !== n.chainId) {
     throw new UsageError(`${rpcUrl} is chain ${actual}, but --network ${network} expects ${n.chainId}`);
@@ -209,7 +210,13 @@ export function cli(main: () => Promise<void>): void {
   main().then(
     () => process.exit(Number(process.exitCode ?? 0)),
     (err: Error) => {
-      console.error(err instanceof UsageError ? `error: ${err.message}` : `error: ${err.message.split("\n")[0]}`);
+      if (err instanceof UsageError) {
+        console.error(`error: ${err.message}`);
+      } else {
+        // viem errors: the short message plus the RPC's own details (status, reason). Never the request body.
+        const e = err as Error & { shortMessage?: string; details?: string };
+        console.error(`error: ${e.shortMessage ?? e.message.split("\n")[0]}${e.details ? ` (${e.details})` : ""}`);
+      }
       process.exit(err instanceof UsageError ? 2 : 1);
     },
   );
