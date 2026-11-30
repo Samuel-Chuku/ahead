@@ -1,4 +1,4 @@
-import { aheadCheckoutAbi, erc20Abi } from "@aevum-kit/aevum";
+import { aheadCheckoutAbi, aheadPoolAbi, erc20Abi } from "@aevum-kit/aevum";
 import {
   encodeAbiParameters,
   encodeEventTopics,
@@ -33,6 +33,8 @@ function encodeLog(abi: Abi, eventName: string, args: Record<string, unknown>) {
 /** An in-memory chain: logs at chosen blocks, a settable head, and a record of every call. */
 export class FakeChain implements ChainReader {
   head: bigint;
+  /** Seconds per block: block n has time BASE_TIME + n * secondsPerBlock. */
+  secondsPerBlock = 1;
   logs: RawLog[] = [];
   getLogsCalls: LogQuery[] = [];
   getBlocksCalls: bigint[][] = [];
@@ -44,7 +46,7 @@ export class FakeChain implements ChainReader {
   }
 
   time(n: bigint): number {
-    return BASE_TIME + Number(n);
+    return BASE_TIME + Number(n) * this.secondsPerBlock;
   }
 
   private push(address: Address, block: bigint, abi: Abi, eventName: string, args: Record<string, unknown>): RawLog {
@@ -76,6 +78,10 @@ export class FakeChain implements ChainReader {
       amount,
       holdback,
     });
+  }
+  /** Any AheadPool event, e.g. poolEvent(b, "Delinquent", { advanceId: 1n, merchant }). */
+  poolEvent(block: bigint, eventName: string, args: Record<string, unknown>) {
+    return this.push(DEP.pool, block, aheadPoolAbi as Abi, eventName, args);
   }
   transfer(block: bigint, from: Address, to: Address, value: bigint) {
     return this.push(DEP.token, block, erc20Abi as Abi, "Transfer", { from, to, value });
