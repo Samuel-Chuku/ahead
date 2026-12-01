@@ -81,11 +81,11 @@ describe("Number check", () => {
 });
 
 /** A fetch that answers with `text`, fails with a status, or never answers. */
-function fakeFetch(mode: { text?: string; status?: number; hang?: boolean }) {
+function fakeFetch(mode: { text?: string; status?: number; hang?: boolean; finishReason?: string }) {
   return vi.fn<FetchFn>(async (_url, init) => {
     if (mode.hang) return new Promise<Response>((_r, rej) => init.signal?.addEventListener("abort", () => rej(new Error("aborted"))));
     if (mode.status) return new Response("err", { status: mode.status });
-    return new Response(JSON.stringify({ choices: [{ message: { content: mode.text } }] }), { status: 200 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: mode.text }, finish_reason: mode.finishReason ?? "stop" }] }), { status: 200 });
   });
 }
 const client = (f: FetchFn, o: Partial<ConstructorParameters<typeof NearAiClient>[0]> = {}) =>
@@ -97,6 +97,16 @@ describe("LLM failure", () => {
     expect(ok).toEqual({ text: GOOD, source: "llm" });
     const bad = await rationaleWriter(client(fakeFetch({ text: GOOD + " Pay back by 2027." })))({ decision: offer(), features: feat() });
     expect(bad).toEqual({ text: templateRationale(offer(), feat()), source: "template" });
+  });
+
+  it("a draft cut off at the token limit gets the template, even when every required number is in it", async () => {
+    // Passes the number check on its own, but the provider says it stopped at max_tokens.
+    const cut = "Approved at tier A: an advance of 0.99 tUSD8 at a 6% fee, a 10% holdback and a 60-day term. The merchant made 45 sa";
+    expect(checkRationale(cut, offer(), feat())).toEqual({ ok: true });
+    const r = await rationaleWriter(client(fakeFetch({ text: cut, finishReason: "length" })))({ decision: offer(), features: feat() });
+    expect(r).toEqual({ text: templateRationale(offer(), feat()), source: "template" });
+    const whole = await rationaleWriter(client(fakeFetch({ text: GOOD, finishReason: "stop" })))({ decision: offer(), features: feat() });
+    expect(whole.source).toBe("llm");
   });
 
   it("timeout: the template, after one retry, and a dead letter", async () => {
@@ -152,14 +162,14 @@ describe("LLM failure", () => {
     expect((await rationaleWriter(undefined)({ decision: offer(), features: feat() })).source).toBe("template");
   });
 
-  it("the request uses max_tokens 400, the model, a Bearer key, and only features and terms as JSON", async () => {
+  it("the request uses max_tokens 1000, the model, a Bearer key, and only features and terms as JSON", async () => {
     const f = fakeFetch({ text: GOOD });
     await rationaleWriter(client(f, { model: "some-model" }))({ decision: offer(), features: feat() });
     const [url, init] = f.mock.calls[0]!;
     expect(url).toBe("https://cloud-api.near.ai/v1/chat/completions");
     expect((init.headers as Record<string, string>).authorization).toBe("Bearer test-key");
     const body = JSON.parse(init.body as string);
-    expect(body).toMatchObject({ model: "some-model", max_tokens: 400 });
+    expect(body).toMatchObject({ model: "some-model", max_tokens: 1000 });
     expect(body).not.toHaveProperty("max_completion_tokens");
     const user = JSON.parse(body.messages[1].content);
     expect(Object.keys(user).sort()).toEqual(["advance_rate_percent", "all_decline_reasons", "decision", "features", "main_decline_reason", "terms", "tier", "windows_days"]);

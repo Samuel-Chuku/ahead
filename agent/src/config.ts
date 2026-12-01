@@ -33,6 +33,8 @@ const envSchema = z.object({
   NEARAI_API_KEY: z.string().min(1).optional(),
   NEARAI_MODEL: z.string().min(1).optional(),
   NEARAI_BASE_URL: z.url().default("https://cloud-api.near.ai/v1"),
+  // Includes any hidden reasoning tokens, so it must leave room for them as well as the 2–4 sentences.
+  NEARAI_MAX_TOKENS: int(1000, 50, 4000),
   // Failures (LLM, later the relayer) as JSON lines; optional Discord alerts.
   ERRORS_LOG: z.string().min(1).default("./logs/errors.jsonl"),
   DISCORD_WEBHOOK_URL: z.url().optional(),

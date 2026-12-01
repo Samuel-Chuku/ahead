@@ -74,7 +74,7 @@ const monitor = new AgentMonitor(reader, account?.address, undefined, log);
 const deadLetters = new DeadLetters(config.ERRORS_LOG, config.DISCORD_WEBHOOK_URL, fetch, log);
 const llm =
   config.NEARAI_API_KEY && config.NEARAI_MODEL
-    ? new NearAiClient({ apiKey: config.NEARAI_API_KEY, model: config.NEARAI_MODEL, baseUrl: config.NEARAI_BASE_URL })
+    ? new NearAiClient({ apiKey: config.NEARAI_API_KEY, model: config.NEARAI_MODEL, baseUrl: config.NEARAI_BASE_URL, maxTokens: config.NEARAI_MAX_TOKENS })
     : undefined;
 log.info({ llm: llm ? config.NEARAI_MODEL : "template only" }, "rationale writer");
 const underwriter = new Underwriter({

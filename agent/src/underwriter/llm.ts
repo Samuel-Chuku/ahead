@@ -25,7 +25,8 @@ export const defaultLlmOptions = {
   baseUrl: "https://cloud-api.near.ai/v1",
   timeoutMs: 20_000,
   retries: 1,
-  maxTokens: 400,
+  // 400 cut off ~12% of answers (hidden reasoning); 1,000 passed 20/20, longest 608 (benchmark, 2026-12-01).
+  maxTokens: 1000,
   breakerFailures: 3,
   breakerCooldownMs: 120_000,
   dailyLimit: 200,
@@ -88,7 +89,7 @@ export class NearAiClient {
   }
 
   /** Throws BreakerOpenError, TimeoutError, LlmHttpError or a daily-limit error; the caller falls back. */
-  async complete(system: string, user: string): Promise<{ text: string; usage?: unknown }> {
+  async complete(system: string, user: string): Promise<{ text: string; usage?: unknown; finishReason?: string }> {
     const today = new Date().toISOString().slice(0, 10);
     if (today !== this.day) {
       this.day = today;
@@ -111,7 +112,7 @@ export class NearAiClient {
     throw lastErr;
   }
 
-  private async post(system: string, user: string, signal: AbortSignal): Promise<{ text: string; usage?: unknown }> {
+  private async post(system: string, user: string, signal: AbortSignal): Promise<{ text: string; usage?: unknown; finishReason?: string }> {
     const res = await this.fetchFn(`${this.o.baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${this.o.apiKey}` },
@@ -127,9 +128,9 @@ export class NearAiClient {
       signal,
     });
     if (!res.ok) throw new LlmHttpError(res.status);
-    const body = (await res.json()) as { choices?: { message?: { content?: string } }[]; usage?: unknown };
+    const body = (await res.json()) as { choices?: { message?: { content?: string }; finish_reason?: string }[]; usage?: unknown };
     const text = body.choices?.[0]?.message?.content?.trim() ?? "";
-    return { text, usage: body.usage };
+    return { text, usage: body.usage, finishReason: body.choices?.[0]?.finish_reason };
   }
 }
 
@@ -144,7 +145,13 @@ export function rationaleWriter(client: NearAiClient | undefined, deadLetters?: 
     if (!client) return template();
     let draft: string;
     try {
-      draft = (await client.complete(SYSTEM_PROMPT, promptInput(decision, features))).text;
+      const out = await client.complete(SYSTEM_PROMPT, promptInput(decision, features));
+      // Cut off by the token limit: the text may end mid-sentence even if every number is in it.
+      if (out.finishReason === "length") {
+        log?.info({ merchant: features.merchant }, "LLM rationale was cut off at max_tokens; using template");
+        return template();
+      }
+      draft = out.text;
     } catch (err) {
       const kind = err instanceof BreakerOpenError ? "breaker_open" : err instanceof TimeoutError ? "timeout" : (err as Error).name;
       log?.warn({ kind, err: (err as Error).message, merchant: features.merchant }, "LLM rationale failed; using template");
