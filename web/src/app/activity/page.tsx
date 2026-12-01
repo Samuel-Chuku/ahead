@@ -78,7 +78,7 @@ export default function ActivityPage() {
         </div>
       ) : (
         <section className="card flush">
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--line)" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--ah-line)" }}>
             {WINDOWS.map((w) => (
               <button
                 key={w.label}
@@ -90,7 +90,7 @@ export default function ActivityPage() {
                 {w.label}
               </button>
             ))}
-            <label style={{ display: "inline-flex", gap: 8, alignItems: "center", marginLeft: "auto", fontSize: 14, color: "var(--text-muted)" }}>
+            <label style={{ display: "inline-flex", gap: 8, alignItems: "center", marginLeft: "auto", fontSize: 14, color: "var(--ah-ink-2)" }}>
               <input type="checkbox" checked={onlyMine} disabled={!address} onChange={(e) => setOnlyMine(e.target.checked)} />
               Only my payments
             </label>

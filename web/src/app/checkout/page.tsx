@@ -188,7 +188,7 @@ export default function CheckoutPage() {
         <section className="card stack" aria-label="Order" style={{ flex: "1 1 340px" }}>
           <div className="check-top" style={{ alignItems: "baseline" }}>
             <h2>Order</h2>
-            <span className="mono" style={{ color: "var(--text-muted)" }}>{orderId ? orderLabel(orderId) : "…"}</span>
+            <span className="mono" style={{ color: "var(--ah-ink-2)" }}>{orderId ? orderLabel(orderId) : "…"}</span>
           </div>
           <div className="lines">
             {demoOrder.lines.map((l, i) => (

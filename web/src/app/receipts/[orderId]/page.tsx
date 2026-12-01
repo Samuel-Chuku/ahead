@@ -73,14 +73,14 @@ export default function ReceiptPage() {
         {!checkoutAddress ? (
           <div className="stack">
             <span className="status-pill warn">Can&apos;t check</span>
-            <p style={{ color: "var(--text-muted)" }}>No Checkout is configured for {appChain.name} in this app.</p>
+            <p style={{ color: "var(--ah-ink-2)" }}>No Checkout is configured for {appChain.name} in this app.</p>
           </div>
         ) : payment.isLoading ? (
           <p className="empty">Reading Checkout.paymentOf…</p>
         ) : payment.isError ? (
           <div className="stack">
             <span className="status-pill warn">Can&apos;t check</span>
-            <p style={{ color: "var(--text-muted)" }}>
+            <p style={{ color: "var(--ah-ink-2)" }}>
               Couldn&apos;t read the payment from {appChain.name}. The RPC may be busy.{" "}
               <button type="button" className="btn small" onClick={() => payment.refetch()}>
                 Try again
@@ -90,7 +90,7 @@ export default function ReceiptPage() {
         ) : !paid ? (
           <div className="stack">
             <span className="status-pill warn">Not paid</span>
-            <p style={{ color: "var(--text-muted)" }}>
+            <p style={{ color: "var(--ah-ink-2)" }}>
               No payment is recorded for this order on {appChain.name}. If you just paid, wait a few seconds and refresh.
             </p>
           </div>
@@ -101,7 +101,7 @@ export default function ReceiptPage() {
               <span className="fine">{new Date(Number(p!.paidAt) * 1000).toLocaleString()}</span>
             </div>
             <div className="receipt-amount">
-              {formatUnits(p!.amount, token.decimals)} <small style={{ fontSize: "0.4em", color: "var(--text-muted)" }}>{token.symbol}</small>
+              {formatUnits(p!.amount, token.decimals)} <small style={{ fontSize: "0.4em", color: "var(--ah-ink-2)" }}>{token.symbol}</small>
             </div>
             {!fullyPaid && (
               <p className="fine">

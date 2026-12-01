@@ -111,7 +111,7 @@ export default function SetupPage() {
             {passed}
             <small> / {checks.length}</small>
           </span>
-          <span style={{ fontSize: 13, fontWeight: 600, color: left ? "var(--warn)" : "var(--good)" }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ah-ink)" }}>
             {left ? `${left} item${left > 1 ? "s" : ""} to fix` : "Ready to build"}
           </span>
         </div>

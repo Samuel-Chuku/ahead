@@ -26,7 +26,15 @@ export function Header() {
       <header className="topbar">
         <div className="shell">
           <Link href="/" className="brand">
-            <span className="brand-mark" aria-hidden="true" />
+            <svg className="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+              <mask id="ahead-mark-notches">
+                <rect width="64" height="64" rx="16" fill="#fff" />
+                <circle cx="0" cy="32" r="8" fill="#000" />
+                <circle cx="64" cy="32" r="8" fill="#000" />
+              </mask>
+              <rect width="64" height="64" rx="16" style={{ fill: "var(--ah-ink)" }} mask="url(#ahead-mark-notches)" />
+              <path d="M18 32h26M34 22l10 10-10 10" fill="none" style={{ stroke: "var(--ah-ground)" }} strokeWidth="6" strokeLinecap="square" />
+            </svg>
             <span className="brand-name">Aevum Starter Kit</span>
           </Link>
           <nav className="nav" aria-label="Main">
