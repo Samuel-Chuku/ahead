@@ -140,6 +140,8 @@ export interface Decision {
   reasons: string[];
   tier: TierName | null;
   terms: Terms | null;
+  /** The features the decision was made on. */
+  features: Features;
   rationale: string | null;
   rationaleSource: "llm" | "template" | null;
   offerHash: string | null;
