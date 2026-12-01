@@ -37,6 +37,14 @@ const envSchema = z.object({
   ERRORS_LOG: z.string().min(1).default("./logs/errors.jsonl"),
   DISCORD_WEBHOOK_URL: z.url().optional(),
 
+  // API. Comma-separated browser origins allowed to call it (the web app); others get 403.
+  CORS_ORIGINS: z
+    .string()
+    .default("")
+    .transform((s) => s.split(",").map((x) => x.trim()).filter(Boolean)),
+  // Header with the real client IP behind a proxy (Caddy: x-forwarded-for; Cloudflare: cf-connecting-ip).
+  TRUSTED_IP_HEADER: z.string().min(1).optional(),
+
   // Sync (design doc Section 18, item 7).
   CONFIRMATIONS: int(2),
   MAX_BLOCK_RANGE: int(1000, 1, 1000),
@@ -91,4 +99,20 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     );
   }
   return { ...rest, deployment: { token: token!, pool: pool!, checkout: checkout!, deployBlock: deployBlock! } };
+}
+
+/** What the agent logs about its config at startup: addresses and paths, never keys or URLs with secrets. */
+export function startupSummary(config: Config, chainId: number) {
+  return {
+    chainId,
+    checkout: config.deployment.checkout,
+    pool: config.deployment.pool,
+    token: config.deployment.token,
+    deployBlock: config.deployment.deployBlock.toString(),
+    db: config.DB_PATH,
+    agentKeyConfigured: config.AGENT_PRIVATE_KEY !== undefined,
+    llm: config.NEARAI_API_KEY && config.NEARAI_MODEL ? config.NEARAI_MODEL : "template only",
+    discordAlerts: config.DISCORD_WEBHOOK_URL !== undefined,
+    corsOrigins: config.CORS_ORIGINS,
+  };
 }

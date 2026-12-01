@@ -1,5 +1,7 @@
 import { serve } from "@hono/node-server";
-import { loadConfig } from "./config";
+import { getConnInfo } from "@hono/node-server/conninfo";
+import { RequestVerifier } from "./api/auth";
+import { loadConfig, startupSummary } from "./config";
 import { aheadStreams, Indexer } from "./indexer/sync";
 import { createLogger } from "./log";
 import { RpcClient, viemReader } from "./rpc/client";
@@ -62,14 +64,7 @@ const indexer = new Indexer(
 );
 
 log.info(
-  {
-    chainId,
-    checkout: config.deployment.checkout,
-    pool: config.deployment.pool,
-    token: config.deployment.token,
-    deployBlock: config.deployment.deployBlock.toString(),
-    db: config.DB_PATH,
-  },
+  startupSummary(config, chainId),
   "agent starting",
 );
 // The offer-signing key. Only its address is ever logged.
@@ -93,11 +88,20 @@ const underwriter = new Underwriter({
   rationale: rationaleWriter(llm, deadLetters, log),
   log,
 });
-void underwriter;
 
 indexer.start();
 monitor.start();
-const server = serve({ fetch: createApp({ indexer, agentStatus: () => monitor.status() }).fetch, port: config.PORT }, (info) =>
+const app = createApp({
+  indexer,
+  agentStatus: () => monitor.status(),
+  underwriter,
+  verifier: new RequestVerifier(chainId),
+  corsOrigins: config.CORS_ORIGINS,
+  ipHeader: config.TRUSTED_IP_HEADER,
+  remoteAddress: (c) => getConnInfo(c).remote.address,
+  log,
+});
+const server = serve({ fetch: app.fetch, port: config.PORT }, (info) =>
   log.info({ port: info.port }, "http listening"),
 );
 
