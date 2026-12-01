@@ -201,9 +201,14 @@ The agent listens on port 8787 inside its container.
 | `GET /health` | Index status (`ok`, `stale`, `rpc_down`), safe head, lag, and the agent key's status (`ok`, `expiring`, `expired`, `revoked`, `mismatch`, `missing`) |
 | `POST /offers` | Request an offer. The body is `{merchant, request: {merchant, issuedAt, requestId}, signature}`, where the merchant signs the request as EIP-712 typed data (domain `"Ahead Offers"`, version `1`). Requests older than 5 minutes or replayed are refused |
 | `GET /offers/:merchant` | The merchant's current open offer, if any |
-| `GET /decisions?limit=` | The public decision log: features, terms, reasons, rationale and offer hash (1 to 100 entries) |
+| `GET /decisions?limit=` | The public decision log: features, terms, reasons, rationale, offer hash, and the acceptance transaction once the offer is accepted (1 to 100 entries) |
 | `GET /merchants/:address/features` | A merchant's scored features, without a decision |
+| `GET /merchants/:address/sales?limit=&before=` | The merchant's sales, newest first: order, payer, amount, holdback and transaction. Up to 100 per page; `next` is the cursor for the page after |
+| `GET /merchants/:address/advance` | The merchant's latest advance: terms, amount repaid and remaining, status, the acceptance transaction, and every repayment with the sale that made it. `null` if it never had one |
+| `GET /merchants/:address/days?days=` | Sales per UTC day for the last 1 to 90 days (35 by default), counting only sales of at least 0.01 tUSD8 |
 
+`/decisions` and the three merchant reads include `asOfBlock`, the last block the indexer has fully read, and serve
+nothing from past it. The merchant reads are limited to 240 a minute per IP, since the web app polls them.
 Offer requests are limited to 3 an hour per merchant and 30 an hour in total. Bodies over 4 KB are refused, every
 body is validated, and browsers are allowed only from the configured origins. Logs redact secret fields.
 

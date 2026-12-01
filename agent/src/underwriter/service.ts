@@ -157,8 +157,14 @@ export class Underwriter {
   }
 
   async decisions(limit: number): Promise<Record<string, unknown>[]> {
-    const rows = await this.d.store.query<DecisionRow & { merchant: string; created_at: number }>(
-      `SELECT * FROM decisions ORDER BY id DESC LIMIT ?`,
+    // acceptTxHash: the transaction that accepted this decision's offer, once OfferAccepted is indexed.
+    const rows = await this.d.store.query<DecisionRow & { merchant: string; created_at: number; accept_tx_hash: string | null }>(
+      `SELECT d.*,
+              (SELECT e.tx_hash FROM ahead_events e
+                WHERE d.offer_hash IS NOT NULL AND e.event = 'OfferAccepted'
+                  AND json_extract(e.args_json, '$.offerHash') = lower(d.offer_hash)
+                ORDER BY e.block_number LIMIT 1) AS accept_tx_hash
+         FROM decisions d ORDER BY d.id DESC LIMIT ?`,
       [limit],
     );
     return rows.map((r) => ({
@@ -174,6 +180,7 @@ export class Underwriter {
       rationale: r.rationale,
       rationaleSource: r.rationale_source,
       offerHash: r.offer_hash,
+      acceptTxHash: r.accept_tx_hash,
     }));
   }
 

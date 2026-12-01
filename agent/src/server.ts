@@ -4,6 +4,7 @@ import { cors } from "hono/cors";
 import { getAddress, isAddress, isHex } from "viem";
 import { z } from "zod";
 import { AuthFailure, type RequestVerifier } from "./api/auth";
+import { DAYS_MAX, parseCursor, SALES_LIMIT_MAX, type Ledger } from "./api/ledger";
 import { HOUR_MS, MINUTE_MS, RateLimit } from "./api/limits";
 import type { Indexer } from "./indexer/sync";
 import type { Logger } from "./log";
@@ -17,13 +18,15 @@ export interface AppDeps {
   /** The offer routes are mounted only when an underwriter is given. */
   underwriter?: Pick<Underwriter, "requestOffer" | "currentOffer" | "decisions" | "preview">;
   verifier?: RequestVerifier;
+  /** The read-only merchant routes (sales, advance, days) are mounted only when a ledger is given. */
+  ledger?: Pick<Ledger, "sales" | "advance" | "days">;
   /** Browser origins allowed to call the API (the web app). Requests from any other Origin get 403. */
   corsOrigins?: string[];
   /** Header carrying the real client IP behind a proxy (e.g. cf-connecting-ip). */
   ipHeader?: string;
   /** Socket address when no proxy header is set. */
   remoteAddress?: (c: Context) => string | undefined;
-  limits?: { perMerchantPerHour?: number; globalPerHour?: number; featuresPerMinutePerIp?: number };
+  limits?: { perMerchantPerHour?: number; globalPerHour?: number; featuresPerMinutePerIp?: number; readsPerMinutePerIp?: number };
   /** Clock for the rate limits, in milliseconds. */
   nowMs?: () => number;
   log?: Logger;
@@ -66,13 +69,61 @@ export function createApp(deps: AppDeps | Pick<Indexer, "health">): Hono {
 
   app.get("/health", (c) => json(c, { ...d.indexer.health(), agent: d.agentStatus?.() ?? "missing" }));
 
+  const clientIp = (c: Context) => (d.ipHeader ? c.req.header(d.ipHeader)?.split(",")[0]?.trim() : undefined) ?? d.remoteAddress?.(c) ?? "unknown";
+  /** The last block the indexer has fully read from the Ahead contracts; null until it has loaded its cursors. */
+  const asOfBlock = (): number | null => d.indexer.health().cursors["ahead"] ?? null;
+
+  const ledger = d.ledger;
+  if (ledger) {
+    // The web app polls these every 5 seconds per open tab, so they get their own, wider per-IP limit.
+    const readsPerIp = new RateLimit(d.limits?.readsPerMinutePerIp ?? 240, MINUTE_MS, d.nowMs);
+    const limit = z.coerce.number().int().min(1).max(SALES_LIMIT_MAX).default(50);
+    const days = z.coerce.number().int().min(1).max(DAYS_MAX).default(35);
+
+    /** Validates the address, applies the rate limit and reads the as-of block, or answers with the error. */
+    const read = async (c: Context, run: (merchant: string, asOf: number) => Promise<Record<string, unknown> | Response>) => {
+      const m = address.safeParse(c.req.param("address"));
+      if (!m.success) return json(c, { error: "invalid_address" }, 400);
+      if (!readsPerIp.take(clientIp(c))) return json(c, { error: "rate_limited" }, 429);
+      const asOf = asOfBlock();
+      if (asOf === null) return json(c, { error: "index_starting" }, 503);
+      try {
+        const body = await run(m.data, asOf);
+        return body instanceof Response ? body : json(c, { asOfBlock: asOf, ...body });
+      } catch (err) {
+        d.log?.error({ err: (err as Error).message }, "read failed");
+        return json(c, { error: "internal_error" }, 500);
+      }
+    };
+
+    app.get("/merchants/:address/sales", (c) =>
+      read(c, async (merchant, asOf) => {
+        const l = limit.safeParse(c.req.query("limit") ?? undefined);
+        if (!l.success) return json(c, { error: "invalid_limit" }, 400);
+        const rawBefore = c.req.query("before");
+        const before = rawBefore === undefined ? undefined : parseCursor(rawBefore);
+        if (before === null) return json(c, { error: "invalid_cursor" }, 400);
+        return ledger.sales(merchant, asOf, { limit: l.data, before });
+      }),
+    );
+
+    app.get("/merchants/:address/advance", (c) => read(c, async (merchant, asOf) => ({ advance: await ledger.advance(merchant, asOf) })));
+
+    app.get("/merchants/:address/days", (c) =>
+      read(c, async (merchant, asOf) => {
+        const n = days.safeParse(c.req.query("days") ?? undefined);
+        if (!n.success) return json(c, { error: "invalid_days" }, 400);
+        return ledger.days(merchant, asOf, n.data);
+      }),
+    );
+  }
+
   const uw = d.underwriter;
   if (!uw || !d.verifier) return app;
   const verifier = d.verifier;
   const perMerchant = new RateLimit(d.limits?.perMerchantPerHour ?? 3, HOUR_MS, d.nowMs);
   const global = new RateLimit(d.limits?.globalPerHour ?? 30, HOUR_MS, d.nowMs);
   const featuresPerIp = new RateLimit(d.limits?.featuresPerMinutePerIp ?? 30, MINUTE_MS, d.nowMs);
-  const clientIp = (c: Context) => (d.ipHeader ? c.req.header(d.ipHeader)?.split(",")[0]?.trim() : undefined) ?? d.remoteAddress?.(c) ?? "unknown";
 
   const refused = (c: Context, err: unknown) => {
     if (err instanceof RefusedError) return json(c, { error: err.code }, err.httpStatus);
@@ -120,7 +171,7 @@ export function createApp(deps: AppDeps | Pick<Indexer, "health">): Hono {
   app.get("/decisions", async (c) => {
     const limit = z.coerce.number().int().min(1).max(100).default(20).safeParse(c.req.query("limit") ?? undefined);
     if (!limit.success) return json(c, { error: "invalid_limit" }, 400);
-    return json(c, await uw.decisions(limit.data));
+    return json(c, { asOfBlock: asOfBlock(), decisions: await uw.decisions(limit.data) });
   });
 
   app.get("/merchants/:address/features", async (c) => {

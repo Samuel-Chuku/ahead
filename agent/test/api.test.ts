@@ -174,12 +174,31 @@ describe("Routes", () => {
     const cur = await a.app.request(`/offers/${a.merchant.address.toLowerCase()}`);
     expect(cur.status).toBe(200);
     expect(((await cur.json()) as { offerHash: string }).offerHash).toBe(made.offerHash);
-    const dec = (await (await a.app.request("/decisions?limit=5")).json()) as { decision: string }[];
-    expect(dec.map((d) => d.decision)).toEqual(["offer"]);
+    const dec = (await (await a.app.request("/decisions?limit=5")).json()) as { asOfBlock: number; decisions: { decision: string }[] };
+    expect(dec.asOfBlock).toBe(a.indexer.health().cursors["ahead"]);
+    expect(dec.decisions.map((d) => d.decision)).toEqual(["offer"]);
     const f = (await (await a.app.request(`/merchants/${a.merchant.address}/features`)).json()) as { tier: string; features: { count30: number } };
     expect(f).toMatchObject({ tier: "A", features: { count30: 45 } });
     const h = (await (await a.app.request("/health")).json()) as { status: string; agent: string };
     expect(h).toMatchObject({ status: "ok", agent: "ok" });
+  });
+
+  it("GET /decisions gives each offer its acceptance tx once OfferAccepted is indexed, and declines none", async () => {
+    const a = await api();
+    const made = (await (await a.post(await signed(a.merchant, { issuedAt: a.pool.now }))).json()) as { offerHash: Hex };
+    await a.post(await signed(privateKeyToAccount(generatePrivateKey()), { issuedAt: a.pool.now })); // a decline
+    type D = { decisions: { decision: string; offerHash: string | null; acceptTxHash: string | null }[] };
+    const before = ((await (await a.app.request("/decisions")).json()) as D).decisions;
+    expect(before.map((d) => [d.decision, d.acceptTxHash])).toEqual([["decline", null], ["offer", null]]);
+
+    const block = a.chain.head + 1n;
+    const log = a.chain.poolEvent(block, "OfferAccepted", {
+      advanceId: 1n, merchant: a.merchant.address, principal: 990_000n, fee: 59_400n, holdbackBps: 1000, termEnd: 0n, offerHash: made.offerHash,
+    });
+    a.chain.head = block + 2n;
+    await a.indexer.syncTo();
+    const after = ((await (await a.app.request("/decisions")).json()) as D).decisions;
+    expect(after.map((d) => [d.decision, d.acceptTxHash])).toEqual([["decline", null], ["offer", log.transactionHash.toLowerCase()]]);
   });
 
   it("a stale index refuses offers and the preview with 503", async () => {

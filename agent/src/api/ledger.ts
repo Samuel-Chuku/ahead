@@ -1,0 +1,214 @@
+import type { Store } from "../store/Store";
+import { DAY, DUST_RAW } from "../underwriter/features";
+
+/**
+ * Read-only views of the index for the web app: a merchant's sales, its current advance and its sales per
+ * UTC day. Every query stops at `asOfBlock` (the last block the indexer has fully read), so a response never
+ * mixes rows from past that block with a label that says it's from that block.
+ * Amounts are raw 6-decimal units as exact decimal strings; addresses and hashes are lowercase hex.
+ */
+
+export const SALES_LIMIT_MAX = 100;
+export const DAYS_MAX = 90;
+
+/** A point on chain: the transaction and where it landed. */
+export interface TxRef {
+  txHash: string;
+  blockNumber: number;
+  blockTime: number;
+  logIndex: number;
+}
+
+export interface SaleRow extends TxRef {
+  orderId: string;
+  payer: string;
+  amount: string;
+  holdback: string;
+}
+
+export interface Repayment extends TxRef {
+  amount: string;
+  /** What was still owed after this repayment, as the contract reported it. */
+  remaining: string;
+  /** The sale whose holdback made this repayment (same transaction). */
+  orderId: string | null;
+}
+
+export type AdvanceStatus = "active" | "delinquent" | "repaid" | "written_off";
+
+export interface Advance {
+  advanceId: string;
+  offerHash: string;
+  principal: string;
+  fee: string;
+  /** principal + fee. */
+  owed: string;
+  repaid: string;
+  /** owed - repaid. */
+  remaining: string;
+  holdbackBps: number;
+  /** Unix seconds. */
+  termEnd: number;
+  status: AdvanceStatus;
+  accepted: TxRef;
+  closed: TxRef | null;
+  delinquent: TxRef | null;
+  writtenOff: TxRef | null;
+  /** Oldest first. */
+  repayments: Repayment[];
+}
+
+export interface DayCount {
+  /** UTC date, YYYY-MM-DD. */
+  date: string;
+  /** Non-dust sales (at least 0.01 tUSD8) that day: the same rule as the features' active days. */
+  sales: number;
+}
+
+interface EventRow {
+  event: string;
+  tx_hash: string;
+  log_index: number;
+  block_number: number;
+  block_time: number;
+  args_json: string;
+  order_id: string | null;
+}
+
+const ref = (r: EventRow): TxRef => ({ txHash: r.tx_hash, blockNumber: r.block_number, blockTime: r.block_time, logIndex: r.log_index });
+
+/** `before` cursor for paging sales: "<blockNumber>:<logIndex>", exclusive. */
+export function parseCursor(s: string): { block: number; logIndex: number } | null {
+  const m = /^(\d{1,15}):(\d{1,9})$/.exec(s);
+  return m ? { block: Number(m[1]), logIndex: Number(m[2]) } : null;
+}
+
+export class Ledger {
+  private readonly times = new Map<number, number>();
+
+  constructor(
+    private readonly store: Store,
+    /** Unix seconds of a block (the chain's, not the server's clock). */
+    private readonly blockTime: (block: bigint) => Promise<number>,
+  ) {}
+
+  /** The merchant's sales up to `asOfBlock`, newest first, and the cursor for the next page (null at the end). */
+  async sales(
+    merchant: string,
+    asOfBlock: number,
+    o: { limit: number; before?: { block: number; logIndex: number } },
+  ): Promise<{ sales: SaleRow[]; next: string | null }> {
+    const before = o.before ?? { block: asOfBlock + 1, logIndex: 0 };
+    const rows = await this.store.query<SaleRow>(
+      `SELECT order_id AS orderId, payer, amount, holdback, block_number AS blockNumber, block_time AS blockTime,
+              tx_hash AS txHash, log_index AS logIndex
+         FROM sales
+        WHERE merchant = ? AND block_number <= ?
+          AND (block_number < ? OR (block_number = ? AND log_index < ?))
+        ORDER BY block_number DESC, log_index DESC
+        LIMIT ?`,
+      [merchant.toLowerCase(), asOfBlock, before.block, before.block, before.logIndex, o.limit + 1],
+    );
+    const more = rows.length > o.limit;
+    const page = more ? rows.slice(0, o.limit) : rows;
+    const last = page[page.length - 1];
+    return { sales: page, next: more && last ? `${last.blockNumber}:${last.logIndex}` : null };
+  }
+
+  /** The merchant's most recent advance as of `asOfBlock`, with every repayment, or null if it never had one. */
+  async advance(merchant: string, asOfBlock: number): Promise<Advance | null> {
+    const m = merchant.toLowerCase();
+    const [acc] = await this.store.query<EventRow>(
+      `SELECT event, tx_hash, log_index, block_number, block_time, args_json, NULL AS order_id
+         FROM ahead_events
+        WHERE event = 'OfferAccepted' AND json_extract(args_json, '$.merchant') = ? AND block_number <= ?
+        ORDER BY block_number DESC, log_index DESC
+        LIMIT 1`,
+      [m, asOfBlock],
+    );
+    if (!acc) return null;
+    const a = JSON.parse(acc.args_json) as { advanceId: string; principal: string; fee: string; holdbackBps: number; termEnd: string; offerHash: string };
+
+    // The pool calls Repaid before the checkout emits Paid, in the same transaction, so a repayment's sale is
+    // the merchant's first Paid after it in that transaction.
+    const events = await this.store.query<EventRow>(
+      `SELECT e.event, e.tx_hash, e.log_index, e.block_number, e.block_time, e.args_json,
+              (SELECT s.order_id FROM sales s
+                WHERE s.tx_hash = e.tx_hash AND s.merchant = ? AND s.log_index > e.log_index
+                ORDER BY s.log_index LIMIT 1) AS order_id
+         FROM ahead_events e
+        WHERE e.event IN ('Repaid', 'AdvanceClosed', 'Delinquent', 'WrittenOff')
+          AND json_extract(e.args_json, '$.advanceId') = ? AND e.block_number <= ?
+        ORDER BY e.block_number, e.log_index`,
+      [m, String(a.advanceId), asOfBlock],
+    );
+
+    const repayments: Repayment[] = [];
+    let closed: TxRef | null = null;
+    let delinquent: TxRef | null = null;
+    let writtenOff: TxRef | null = null;
+    let repaid = 0n;
+    for (const e of events) {
+      if (e.event === "Repaid") {
+        const r = JSON.parse(e.args_json) as { amount: string; remaining: string };
+        repaid += BigInt(r.amount);
+        repayments.push({ ...ref(e), amount: r.amount, remaining: r.remaining, orderId: e.order_id });
+      } else if (e.event === "AdvanceClosed") closed = ref(e);
+      else if (e.event === "Delinquent") delinquent ??= ref(e);
+      else if (e.event === "WrittenOff") writtenOff = ref(e);
+    }
+    const owed = BigInt(a.principal) + BigInt(a.fee);
+    // On chain a written-off advance keeps that status even if it's later repaid in full.
+    const status: AdvanceStatus = writtenOff ? "written_off" : closed ? "repaid" : delinquent ? "delinquent" : "active";
+    return {
+      advanceId: String(a.advanceId),
+      offerHash: a.offerHash,
+      principal: a.principal,
+      fee: a.fee,
+      owed: owed.toString(),
+      repaid: repaid.toString(),
+      remaining: (owed - repaid).toString(),
+      holdbackBps: Number(a.holdbackBps),
+      termEnd: Number(a.termEnd),
+      status,
+      accepted: ref(acc),
+      closed,
+      delinquent,
+      writtenOff,
+      repayments,
+    };
+  }
+
+  /**
+   * Non-dust sales per UTC day for the `days` days ending on the day of `asOfBlock`, oldest first, with a
+   * row for every day (zero included).
+   */
+  async days(merchant: string, asOfBlock: number, days: number): Promise<{ asOfTime: number; days: DayCount[] }> {
+    const asOfTime = await this.timeOf(asOfBlock);
+    const lastDay = Math.floor(asOfTime / DAY);
+    const firstDay = lastDay - days + 1;
+    const rows = await this.store.query<{ day: number; n: number }>(
+      `SELECT block_time / ${DAY} AS day, count(*) AS n
+         FROM sales
+        WHERE merchant = ? AND block_number <= ? AND block_time >= ? AND CAST(amount AS INTEGER) >= ?
+        GROUP BY day`,
+      [merchant.toLowerCase(), asOfBlock, firstDay * DAY, Number(DUST_RAW)],
+    );
+    const byDay = new Map(rows.map((r) => [Number(r.day), Number(r.n)]));
+    const out: DayCount[] = [];
+    for (let d = firstDay; d <= lastDay; d++) {
+      out.push({ date: new Date(d * DAY * 1000).toISOString().slice(0, 10), sales: byDay.get(d) ?? 0 });
+    }
+    return { asOfTime, days: out };
+  }
+
+  /** Block time with a one-entry cache: polling asks for the same block until the indexer moves. */
+  private async timeOf(block: number): Promise<number> {
+    const hit = this.times.get(block);
+    if (hit !== undefined) return hit;
+    const t = await this.blockTime(BigInt(block));
+    this.times.clear();
+    this.times.set(block, t);
+    return t;
+  }
+}

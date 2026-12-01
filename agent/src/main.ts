@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { RequestVerifier } from "./api/auth";
+import { Ledger } from "./api/ledger";
 import { loadConfig, startupSummary } from "./config";
 import { aheadStreams, Indexer } from "./indexer/sync";
 import { createLogger } from "./log";
@@ -95,6 +96,7 @@ const app = createApp({
   indexer,
   agentStatus: () => monitor.status(),
   underwriter,
+  ledger: new Ledger(store, (b) => reader.blockTime(b)),
   verifier: new RequestVerifier(chainId),
   corsOrigins: config.CORS_ORIGINS,
   ipHeader: config.TRUSTED_IP_HEADER,
