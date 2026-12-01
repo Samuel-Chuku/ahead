@@ -1,0 +1,261 @@
+/* ===== App frame: the rail from 960px, a top bar under it ===== */
+.main { margin-left: calc(var(--ah-rail) + var(--ah-s3)); min-width: 0; }
+
+.rail {
+  position: fixed;
+  top: var(--ah-s3);
+  bottom: var(--ah-s3);
+  left: 0;
+  z-index: 10;
+  width: var(--ah-rail);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ah-s2);
+  padding: var(--ah-s4) 0;
+  overflow-y: auto;
+  background: var(--ah-rail-bg);
+  color: var(--ah-on-rail);
+  border-radius: 0 var(--ah-r-panel) var(--ah-r-panel) 0;
+}
+/* Ink on ink is invisible, so focus inside the rail and the bar is drawn in the rail's own text colour. */
+.rail :focus-visible,
+.bar :focus-visible { outline-color: var(--ah-on-rail); }
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 96px;
+  margin-bottom: var(--ah-s4);
+  color: var(--ah-on-rail);
+  text-decoration: none;
+  border-radius: var(--ah-r-inner);
+}
+.wordmark > span {
+  display: block;
+  transform: rotate(-90deg);
+  font-weight: var(--ah-weight-display);
+  font-variation-settings: "wdth" var(--ah-wdth-display);
+  font-size: var(--ah-size-h3);
+  line-height: var(--ah-size-h3);
+  white-space: nowrap;
+}
+.wordmark:hover { color: var(--ah-on-rail); }
+
+.railNav { display: flex; flex-direction: column; gap: var(--ah-s2); }
+.navItem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: var(--ah-r-inner);
+  color: var(--ah-on-rail-2);
+  text-decoration: none;
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: color var(--ah-fast) var(--ah-ease);
+}
+.railNav .navItem { width: 56px; height: 56px; }
+.navItem:hover { color: var(--ah-on-rail); }
+.navItem[aria-current="page"] { background: var(--ah-on-rail); color: var(--ah-rail-bg); }
+
+.spacer { flex: 1 1 auto; }
+
+.theme,
+.barTheme {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ah-r-control);
+  outline: var(--ah-bw) solid var(--ah-on-rail-2);
+  outline-offset: calc(var(--ah-bw) * -1);
+  background: transparent;
+  color: var(--ah-on-rail);
+  cursor: pointer;
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.theme { width: 56px; height: 32px; margin-bottom: var(--ah-s2); }
+.barTheme { width: 32px; height: 32px; flex: 0 0 auto; }
+.theme:hover,
+.barTheme:hover { outline-color: var(--ah-on-rail); }
+/* The focus ring is a second outline, so it can't share the outline the switch is drawn with. */
+.theme:focus-visible,
+.barTheme:focus-visible { outline: 2px solid var(--ah-on-rail); outline-offset: 2px; }
+
+/* ----- Connect control ----- */
+.connectRail,
+.connectRailButton,
+.accountRail {
+  width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ah-s1);
+  text-align: center;
+}
+.connectRailButton,
+.accountRail,
+.connectBarButton,
+.accountBar {
+  font: inherit;
+  border: 0;
+  background: transparent;
+  color: var(--ah-on-rail);
+  cursor: pointer;
+}
+.connectRailButton {
+  width: 56px;
+  height: 56px;
+  justify-content: center;
+  border-radius: var(--ah-r-inner);
+  outline: var(--ah-bw) solid var(--ah-on-rail-2);
+  outline-offset: calc(var(--ah-bw) * -1);
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.connectRailButton:hover { outline-color: var(--ah-on-rail); }
+.connectRailButton:focus-visible { outline: 2px solid var(--ah-on-rail); outline-offset: 2px; }
+.accountRail { padding: var(--ah-s2) 0; border-radius: var(--ah-r-inner); }
+.accountRail:hover,
+.accountBar:hover { background: color-mix(in srgb, var(--ah-on-rail) 12%, transparent); }
+
+.accountAddress {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+}
+.accountBalance {
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  color: var(--ah-on-rail-2);
+}
+.connectNote {
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+}
+.textAction {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-small);
+  line-height: var(--ah-lh-small);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: var(--ah-bw);
+}
+.blockedMark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ah-s1);
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.hatch {
+  width: 24px;
+  height: 12px;
+  border: var(--ah-bw) solid var(--ah-on-rail);
+  border-radius: var(--ah-r-chip);
+  background: repeating-linear-gradient(45deg, var(--ah-on-rail-2) 0 1.5px, transparent 1.5px 8px);
+}
+.connectRail .textAction { font-size: var(--ah-size-label); line-height: var(--ah-lh-label); }
+
+/* ----- Top bar, under 960px ----- */
+.bar,
+.barConnect { display: none; }
+
+@media (max-width: 959.98px) {
+  .rail { display: none; }
+  .main { margin-left: 0; }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: var(--ah-s2);
+    height: 64px;
+    margin: var(--ah-s2);
+    padding: 0 var(--ah-s3);
+    border-radius: 16px;
+    background: var(--ah-rail-bg);
+    color: var(--ah-on-rail);
+    min-width: 0;
+  }
+  .barWordmark {
+    color: var(--ah-on-rail);
+    text-decoration: none;
+    font-weight: var(--ah-weight-display);
+    font-variation-settings: "wdth" var(--ah-wdth-display);
+    font-size: 18px;
+    line-height: 24px;
+    flex: 0 0 auto;
+    margin-right: auto;
+  }
+  .barWordmark:hover { color: var(--ah-on-rail); }
+  .barNav { display: flex; gap: var(--ah-s1); min-width: 0; }
+  .barNav .navItem { height: 40px; padding: 0 var(--ah-s2); font-size: 11px; }
+
+  /* The wallet sits in its own row under the bar: there's no room for it in 360px beside the nav. */
+  .barConnect {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 var(--ah-s2);
+    padding: 0 var(--ah-s3);
+  }
+  .connectBar,
+  .accountBar,
+  .connectBarButton {
+    display: flex;
+    align-items: center;
+    gap: var(--ah-s2);
+    min-height: 36px;
+    color: var(--ah-ink);
+  }
+  .connectBarButton {
+    padding: 0 var(--ah-s4);
+    border-radius: var(--ah-r-control);
+    outline: var(--ah-bw) solid var(--ah-ink);
+    outline-offset: calc(var(--ah-bw) * -1);
+    font-weight: var(--ah-weight-strong);
+    font-size: var(--ah-size-small);
+    line-height: var(--ah-lh-small);
+  }
+  .connectBarButton:hover { background: var(--ah-sunk); }
+  .accountBar { padding: 0 var(--ah-s2); border-radius: var(--ah-r-control); gap: var(--ah-s3); }
+  .accountBar:hover { background: var(--ah-sunk); }
+  .accountBar .accountAddress { color: var(--ah-ink); }
+  .accountBar .accountBalance { color: var(--ah-ink-2); }
+  .connectBar .connectNote { color: var(--ah-ink-2); }
+}

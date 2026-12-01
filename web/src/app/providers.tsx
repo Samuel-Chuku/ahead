@@ -15,21 +15,38 @@ import { wagmiConfig } from "@/lib/wagmi";
 const base = lightTheme();
 const theme: Theme = {
   ...base,
+  // Every colour, written out (no ...base.colors) so a RainbowKit upgrade that adds one fails the typecheck.
   colors: {
-    ...base.colors,
     accentColor: "var(--ah-slab)",
     accentColorForeground: "var(--ah-on-slab)",
-    modalBackground: "var(--ah-surface)",
-    modalText: "var(--ah-ink)",
-    modalTextSecondary: "var(--ah-ink-2)",
-    modalBorder: "var(--ah-ink)",
+    actionButtonBorder: "var(--ah-ink)",
+    actionButtonBorderMobile: "var(--ah-ink)",
+    actionButtonSecondaryBackground: "var(--ah-sunk)",
+    closeButton: "var(--ah-ink)",
+    closeButtonBackground: "var(--ah-sunk)",
+    connectButtonBackground: "var(--ah-surface)",
+    connectButtonBackgroundError: "var(--ah-sunk)",
+    connectButtonInnerBackground: "var(--ah-sunk)",
+    connectButtonText: "var(--ah-ink)",
+    connectButtonTextError: "var(--ah-ink)",
+    connectionIndicator: "var(--ah-ink)",
+    downloadBottomCardBackground: "var(--ah-surface)",
+    downloadTopCardBackground: "var(--ah-sunk)",
+    error: "var(--ah-ink)",
     generalBorder: "var(--ah-ink)",
+    generalBorderDim: "var(--ah-line)",
     menuItemBackground: "var(--ah-sunk)",
     modalBackdrop: "color-mix(in srgb, var(--ah-ground) 80%, transparent)",
-    closeButtonBackground: "var(--ah-sunk)",
-    closeButton: "var(--ah-ink)",
-    connectButtonBackground: "var(--ah-surface)",
-    connectButtonText: "var(--ah-ink)",
+    modalBackground: "var(--ah-surface)",
+    modalBorder: "var(--ah-ink)",
+    modalText: "var(--ah-ink)",
+    modalTextDim: "var(--ah-ink-3)",
+    modalTextSecondary: "var(--ah-ink-2)",
+    profileAction: "var(--ah-surface)",
+    profileActionHover: "var(--ah-sunk)",
+    profileForeground: "var(--ah-sunk)",
+    selectedOptionBorder: "var(--ah-ink)",
+    standby: "var(--ah-ink-2)",
   },
   radii: { ...base.radii, modal: "20px", modalMobile: "20px", menuButton: "8px", actionButton: "8px", connectButton: "8px" },
   shadows: { connectButton: "none", dialog: "none", profileDetailsAction: "none", selectedOption: "none", selectedWallet: "none", walletLogo: "none" },
@@ -41,7 +58,7 @@ const theme: Theme = {
 function RainbowKit({ children }: { children: ReactNode }) {
   const { net } = useNetwork();
   return (
-    <RainbowKitProvider initialChain={net.chain} locale="en-US" theme={theme} appInfo={{ appName: "Aevum Starter Kit" }}>
+    <RainbowKitProvider initialChain={net.chain} locale="en-US" theme={theme} appInfo={{ appName: "Ahead" }}>
       {children}
     </RainbowKitProvider>
   );

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Archivo, Martian_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
-import { Header } from "@/components/Header";
+import { Rail } from "@/components/shell/Rail";
+import shell from "@/components/shell/Shell.module.css";
+import { themeBootScript } from "@/components/shell/ThemeSwitch";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -25,18 +27,22 @@ const archivoArrows = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Aevum Starter Kit", template: "%s · Aevum Starter Kit" },
-  description: "Build and test stablecoin payments on QDay Aevum testnet.",
+  title: { default: "Ahead", template: "%s · Ahead" },
+  description: "Working capital for merchants who sell in stablecoins, repaid as a share of each sale.",
   icons: { icon: { url: "/brand/favicon.svg", type: "image/svg+xml" } },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${archivo.variable} ${archivoArrows.variable} ${martian.variable}`}>
+    // suppressHydrationWarning: the boot script may set data-theme on <html> before React hydrates.
+    <html lang="en" className={`${archivo.variable} ${archivoArrows.variable} ${martian.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body>
         <Providers>
-          <Header />
-          {children}
+          <Rail />
+          <div className={shell.main}>{children}</div>
         </Providers>
       </body>
     </html>
