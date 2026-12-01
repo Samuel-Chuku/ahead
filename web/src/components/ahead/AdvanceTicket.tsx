@@ -7,15 +7,14 @@ import {
 import { closedLabel, filledCells, paceLabel, projection, type TicketModel, type TicketState } from "@/lib/ticket";
 import { Button } from "./Button";
 import { Chip, type ChipVariant } from "./Chip";
-import { CopyGlyph, ExternalGlyph } from "./glyphs";
+import { CopyButton } from "./CopyButton";
 import { OfferBarcode } from "./OfferBarcode";
 import { RepaymentMeter, type MeterMode } from "./RepaymentMeter";
 import s from "./Ticket.module.css";
+import { TxRef } from "./TxRef";
 
 interface Props {
   model: TicketModel;
-  /** Explorer link for a transaction, or null where there is no explorer. */
-  txUrl: (hash: string) => string | null;
   /** Offers: accept it. The ticket shows the busy state while `model.state` is "accepting". */
   onAccept?: () => void;
   /** A sale this browser submitted, not yet in a block: its holdback shows as pending cells. */
@@ -99,30 +98,11 @@ function useSteppedFill(repaid: bigint, owed: bigint) {
   return { shown, settled };
 }
 
-function CopyAddress({ address }: { address: string }) {
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    if (!done) return;
-    const t = setTimeout(() => setDone(false), 1600);
-    return () => clearTimeout(t);
-  }, [done]);
-  return (
-    <button
-      type="button"
-      className={s.copy}
-      aria-label={done ? "Address copied" : "Copy address"}
-      onClick={() => navigator.clipboard?.writeText(address).then(() => setDone(true), () => {})}
-    >
-      {done ? <span className="ah-glyph" aria-hidden="true">✓</span> : <CopyGlyph />}
-    </button>
-  );
-}
-
 /**
  * The Advance Ticket: an advance from the pool to a merchant, cut by a perforation. Terms above it; the repayment
  * meter and the offer barcode below.
  */
-export function AdvanceTicket({ model: m, txUrl, onAccept, pendingHoldback, now: fixedNow }: Props) {
+export function AdvanceTicket({ model: m, onAccept, pendingHoldback, now: fixedNow }: Props) {
   const isOffer = m.state === "offer" || m.state === "accepting";
   const now = useNow(fixedNow, isOffer ? 1000 : 60_000);
   const { shown, settled } = useSteppedFill(m.repaid, m.owed);
@@ -152,7 +132,7 @@ export function AdvanceTicket({ model: m, txUrl, onAccept, pendingHoldback, now:
             <span className="ah-label">To · due {m.dueAt !== undefined ? dayMonth(m.dueAt) : `${m.termDays} days later`}</span>
             <span className={s.who}>
               <span>{shortAddress(m.merchant)}</span>
-              <CopyAddress address={m.merchant} />
+              <CopyButton value={m.merchant} label="Copy address" />
             </span>
           </div>
         </div>
@@ -209,7 +189,6 @@ export function AdvanceTicket({ model: m, txUrl, onAccept, pendingHoldback, now:
           repayments={m.repayments}
           mode={METER[m.state]}
           pendingCells={pendingCells}
-          txUrl={txUrl}
         />
 
         {isOffer ? (
@@ -222,16 +201,18 @@ export function AdvanceTicket({ model: m, txUrl, onAccept, pendingHoldback, now:
           <div className={s.foot}>
             {m.state === "repaid" && m.closed ? (
               <>
-                <ClosedAt closed={m.closed} url={txUrl(m.closed.txHash)} />
+                <TxRef hash={m.closed.txHash}>Closed at block {blockNumber(m.closed.blockNumber)}</TxRef>
                 <span className={s.footRight}>{closedLabel(m)}</span>
               </>
             ) : (
               <>
-                <span>
-                  {latest && settled > 0n
-                    ? `▲ Latest +${back(latest.amount, "ledger")}${latest.orderId ? ` · order ${shortOrder(latest.orderId)}` : ""} · ${clock(latest.blockTime)}`
-                    : "No repayments yet. Each sale through the checkout repays part of this advance."}
-                </span>
+                {latest && settled > 0n ? (
+                  <TxRef hash={latest.txHash}>
+                    {`▲ Latest +${back(latest.amount, "ledger")}${latest.orderId ? ` · order ${shortOrder(latest.orderId)}` : ""} · ${clock(latest.blockTime)}`}
+                  </TxRef>
+                ) : (
+                  <span>No repayments yet. Each sale through the checkout repays part of this advance.</span>
+                )}
                 <span className={s.footRight}>
                   {m.state === "active" ? (now !== null ? projection(m, now) : "") : "Holdback still applies to every sale"}
                 </span>
@@ -240,11 +221,7 @@ export function AdvanceTicket({ model: m, txUrl, onAccept, pendingHoldback, now:
           </div>
         )}
 
-        <OfferBarcode
-          hash={m.offerHash}
-          caption={isOffer ? "Offer" : `Advance #${m.advanceId}`}
-          href={!isOffer && m.acceptTxHash ? txUrl(m.acceptTxHash) : null}
-        />
+        <OfferBarcode hash={m.offerHash} advanceId={isOffer ? undefined : m.advanceId} acceptTxHash={isOffer ? undefined : m.acceptTxHash} />
       </div>
     </section>
   );
@@ -256,16 +233,5 @@ function Term({ label, value }: { label: string; value: string }) {
       <dt className="ah-label">{label}</dt>
       <dd className={s.termValue}>{value}</dd>
     </div>
-  );
-}
-
-function ClosedAt({ closed, url }: { closed: { blockNumber: number }; url: string | null }) {
-  const text = `Closed at block ${blockNumber(closed.blockNumber)}`;
-  return url ? (
-    <a className={s.footLink} href={url} target="_blank" rel="noreferrer">
-      {text} <ExternalGlyph />
-    </a>
-  ) : (
-    <span>{text}</span>
   );
 }

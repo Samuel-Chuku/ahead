@@ -64,8 +64,6 @@ const activeRepayments = repayments(27);
 const behindRepayments = repayments(9);
 const fullRepayments = [...repayments(40), { amount: 1_060_000n - sum(repayments(40)), txHash: fakeHash(999), orderId: fakeHash(998), blockTime: T0 + 40 * DAY }];
 
-const txUrl = (hash: string) => `#tx-${hash.slice(2, 10)}`;
-
 export function TicketPreview() {
   const [extra, setExtra] = useState<TicketRepayment[]>([]);
   const [pending, setPending] = useState<bigint | undefined>();
@@ -87,7 +85,7 @@ export function TicketPreview() {
       <Section title="Offer (owed)">
         <AdvanceTicket
           model={{ ...base, state: accepting ? "accepting" : "offer", expiresAt: NOW + 42 * 60 + 10 }}
-          txUrl={txUrl}
+         
           now={NOW}
           onAccept={() => setAccepting(true)}
         />
@@ -99,7 +97,7 @@ export function TicketPreview() {
       </Section>
 
       <Section title="Active, with live sales">
-        <AdvanceTicket model={advance({ repaid: sum(live), repayments: live })} txUrl={txUrl} now={NOW} pendingHoldback={pending} />
+        <AdvanceTicket model={advance({ repaid: sum(live), repayments: live })} now={NOW} pendingHoldback={pending} />
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Button kind="outline" size="small" glyph="+" onClick={() => sale(8_000n)}>
             Sale with 0.008 back
@@ -116,7 +114,7 @@ export function TicketPreview() {
       <Section title="Behind (delinquent)">
         <AdvanceTicket
           model={advance({ state: "behind", repaid: sum(behindRepayments), repayments: behindRepayments })}
-          txUrl={txUrl}
+         
           now={T0 + 65 * DAY}
         />
       </Section>
@@ -129,13 +127,13 @@ export function TicketPreview() {
             repayments: fullRepayments,
             closed: { blockNumber: 4_540_002, blockTime: T0 + 40 * DAY + 600, txHash: fakeHash(999) },
           })}
-          txUrl={txUrl}
+         
           now={T0 + 41 * DAY}
         />
       </Section>
 
       <Section title="Expired offer">
-        <AdvanceTicket model={{ ...base, state: "offer", tier: "B", expiresAt: NOW - 60 }} txUrl={txUrl} now={NOW} onAccept={() => {}} />
+        <AdvanceTicket model={{ ...base, state: "offer", tier: "B", expiresAt: NOW - 60 }} now={NOW} onAccept={() => {}} />
       </Section>
     </main>
   );

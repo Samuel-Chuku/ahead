@@ -9,6 +9,7 @@ import { HOUR_MS, MINUTE_MS, RateLimit } from "./api/limits";
 import type { Indexer } from "./indexer/sync";
 import type { Logger } from "./log";
 import type { AgentStatus } from "./underwriter/agentStatus";
+import { TIERS } from "./underwriter/policy";
 import { RefusedError, type Underwriter } from "./underwriter/service";
 
 export interface AppDeps {
@@ -179,7 +180,9 @@ export function createApp(deps: AppDeps | Pick<Indexer, "health">): Hono {
     if (!m.success) return json(c, { error: "invalid_address" }, 400);
     if (!featuresPerIp.take(clientIp(c))) return json(c, { error: "rate_limited" }, 429);
     try {
-      return json(c, await uw.preview(m.data));
+      // The tier table travels with the features, so the merchant page's ladder never copies it.
+      const tiers = TIERS.map(({ tier, minSales, minDays, feeBps, holdbackBps, termDays }) => ({ tier, minSales, minDays, feeBps, holdbackBps, termDays }));
+      return json(c, { ...(await uw.preview(m.data)), tiers });
     } catch (err) {
       return refused(c, err);
     }

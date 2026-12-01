@@ -63,6 +63,8 @@ export interface DayCount {
   date: string;
   /** Non-dust sales (at least 0.01 tUSD8) that day: the same rule as the features' active days. */
   sales: number;
+  /** Their total, raw 6-decimal units as a decimal string. */
+  volume: string;
 }
 
 interface EventRow {
@@ -187,17 +189,17 @@ export class Ledger {
     const asOfTime = await this.timeOf(asOfBlock);
     const lastDay = Math.floor(asOfTime / DAY);
     const firstDay = lastDay - days + 1;
-    const rows = await this.store.query<{ day: number; n: number }>(
-      `SELECT block_time / ${DAY} AS day, count(*) AS n
+    const rows = await this.store.query<{ day: number; n: number; volume: number | bigint }>(
+      `SELECT block_time / ${DAY} AS day, count(*) AS n, sum(CAST(amount AS INTEGER)) AS volume
          FROM sales
         WHERE merchant = ? AND block_number <= ? AND block_time >= ? AND CAST(amount AS INTEGER) >= ?
         GROUP BY day`,
       [merchant.toLowerCase(), asOfBlock, firstDay * DAY, Number(DUST_RAW)],
     );
-    const byDay = new Map(rows.map((r) => [Number(r.day), Number(r.n)]));
+    const byDay = new Map(rows.map((r) => [Number(r.day), { sales: Number(r.n), volume: BigInt(r.volume).toString() }]));
     const out: DayCount[] = [];
     for (let d = firstDay; d <= lastDay; d++) {
-      out.push({ date: new Date(d * DAY * 1000).toISOString().slice(0, 10), sales: byDay.get(d) ?? 0 });
+      out.push({ date: new Date(d * DAY * 1000).toISOString().slice(0, 10), ...(byDay.get(d) ?? { sales: 0, volume: "0" }) });
     }
     return { asOfTime, days: out };
   }

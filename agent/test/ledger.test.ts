@@ -139,7 +139,7 @@ describe("GET /merchants/:address/advance", () => {
   });
 });
 
-type DaysBody = { asOfBlock: number; asOfTime: number; days: { date: string; sales: number }[] };
+type DaysBody = { asOfBlock: number; asOfTime: number; days: { date: string; sales: number; volume: string }[] };
 
 describe("GET /merchants/:address/days", () => {
   it("one row per UTC day ending on the as-of day, counting only sales of at least 0.01 tUSD8", async () => {
@@ -157,11 +157,11 @@ describe("GET /merchants/:address/days", () => {
     expect(r.body.asOfTime).toBe(c.time(at(40)));
     const day = (d: number) => new Date(c.time(at(d)) * 1000).toISOString().slice(0, 10);
     expect(r.body.days).toEqual([
-      { date: day(36), sales: 0 },
-      { date: day(37), sales: 0 },
-      { date: day(38), sales: 2 },
-      { date: day(39), sales: 0 },
-      { date: day(40), sales: 1 },
+      { date: day(36), sales: 0, volume: "0" },
+      { date: day(37), sales: 0, volume: "0" },
+      { date: day(38), sales: 2, volume: "260000" }, // the dust sale's 9,999 is not in the total either
+      { date: day(39), sales: 0, volume: "0" },
+      { date: day(40), sales: 1, volume: "50000" },
     ]);
 
     expect((await s.get<DaysBody>(`/merchants/${M}/days`)).body.days).toHaveLength(35);

@@ -1,0 +1,23 @@
+import { shortHash } from "./format.ts";
+
+/** Aevum testnet: the only chain with an explorer. The fork (440050) and local anvil (31337) have none. */
+export const EXPLORER_CHAIN_ID = 44005;
+const EXPLORER = "https://explorer-test.qday.info";
+
+export interface TxRefData {
+  /** `0x9f3a…d04e`, lowercase. */
+  short: string;
+  /** The exact hash, lowercase: the tooltip and what copy puts on the clipboard. */
+  full: string;
+  /** The explorer link, only on Aevum testnet. */
+  url: string | null;
+}
+
+/**
+ * Everything a page needs to show a transaction. Pages never check the network themselves: on Aevum this
+ * gives a link, anywhere else a short hash to copy.
+ */
+export function txRef(chainId: number, hash: string): TxRefData {
+  const full = hash.toLowerCase();
+  return { short: shortHash(full), full, url: chainId === EXPLORER_CHAIN_ID ? `${EXPLORER}/tx/${full}` : null };
+}

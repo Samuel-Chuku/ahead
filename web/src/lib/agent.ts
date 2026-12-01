@@ -1,0 +1,194 @@
+/**
+ * The agent's HTTP API, as the web app uses it. Read-only except POST /offers (a merchant's signed request).
+ * Amounts arrive as decimal strings of raw 6-decimal units; they become bigints at the edge of the page.
+ */
+
+/** Where the agent listens. The agent must list this app's origin in CORS_ORIGINS. */
+export const AGENT_URL = (process.env.NEXT_PUBLIC_AGENT_URL?.trim() || "http://localhost:18787").replace(/\/+$/, "");
+
+export type HealthStatus = "ok" | "stale" | "rpc_down";
+export interface Health {
+  safeHead: number | null;
+  cursors: Record<string, number>;
+  lag: number | null;
+  status: HealthStatus;
+  agent: string;
+}
+
+export interface Sale {
+  orderId: string;
+  payer: string;
+  amount: string;
+  holdback: string;
+  blockNumber: number;
+  blockTime: number;
+  txHash: string;
+  logIndex: number;
+}
+export interface SalesPage {
+  asOfBlock: number;
+  sales: Sale[];
+  next: string | null;
+}
+
+export interface TxPoint {
+  txHash: string;
+  blockNumber: number;
+  blockTime: number;
+  logIndex: number;
+}
+export interface Repayment extends TxPoint {
+  amount: string;
+  remaining: string;
+  orderId: string | null;
+}
+export interface Advance {
+  advanceId: string;
+  offerHash: string;
+  principal: string;
+  fee: string;
+  owed: string;
+  repaid: string;
+  remaining: string;
+  holdbackBps: number;
+  termEnd: number;
+  status: "active" | "delinquent" | "repaid" | "written_off";
+  accepted: TxPoint;
+  closed: TxPoint | null;
+  delinquent: TxPoint | null;
+  writtenOff: TxPoint | null;
+  repayments: Repayment[];
+}
+export interface AdvanceBody {
+  asOfBlock: number;
+  advance: Advance | null;
+}
+
+export interface Day {
+  date: string;
+  sales: number;
+  volume: string;
+}
+export interface DaysBody {
+  asOfBlock: number;
+  asOfTime: number;
+  days: Day[];
+}
+
+export type TierName = "A" | "B" | "C";
+export interface TierRow {
+  tier: TierName;
+  minSales: number;
+  minDays: number;
+  feeBps: number;
+  holdbackBps: number;
+  termDays: number;
+}
+export interface Features {
+  count30: number;
+  activeDays30: number;
+  payers30: number;
+  volume30: string;
+  washShareBps: number;
+  topPayerShareBps: number;
+  writtenOff: boolean;
+  delinquentThenClosed: boolean;
+}
+export interface FeaturesBody {
+  features: Features;
+  tier: TierName | null;
+  asOfBlock: number;
+  tiers: TierRow[];
+}
+
+export interface OfferStruct {
+  merchant: string;
+  principal: string;
+  feeBps: number;
+  holdbackBps: number;
+  termDays: number;
+  nonce: string;
+  expiresAt: number;
+}
+export interface Terms {
+  principal: string;
+  feeBps: number;
+  holdbackBps: number;
+  termDays: number;
+  fee: string;
+  totalOwed: string;
+}
+export interface OfferResult {
+  decisionId: number;
+  decision: "offer" | "decline";
+  reasons: string[];
+  tier?: TierName;
+  terms?: Terms;
+  offer?: OfferStruct;
+  offerHash?: string;
+  signature?: string;
+  asOfBlock: number;
+  rationale: string | null;
+}
+
+export interface Decision {
+  id: number;
+  merchant: string;
+  createdAt: number;
+  asOfBlock: number;
+  decision: "offer" | "decline";
+  reasons: string[];
+  tier: TierName | null;
+  terms: Terms | null;
+  rationale: string | null;
+  rationaleSource: "llm" | "template" | null;
+  offerHash: string | null;
+  acceptTxHash: string | null;
+}
+export interface DecisionsBody {
+  asOfBlock: number | null;
+  decisions: Decision[];
+}
+
+/** An error the agent returned, with its code (`rate_limited`, `index_stale`, …) and HTTP status. */
+export class AgentError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+  ) {
+    super(code);
+    this.name = "AgentError";
+  }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${AGENT_URL}${path}`, { ...init, headers: { "content-type": "application/json", ...init?.headers } });
+  } catch {
+    throw new AgentError("unreachable", 0);
+  }
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new AgentError(body.error ?? `http_${res.status}`, res.status);
+  return body as T;
+}
+
+export const agent = {
+  health: () => call<Health>("/health"),
+  sales: (m: string, limit = 50) => call<SalesPage>(`/merchants/${m}/sales?limit=${limit}`),
+  advance: (m: string) => call<AdvanceBody>(`/merchants/${m}/advance`),
+  days: (m: string, days = 35) => call<DaysBody>(`/merchants/${m}/days?days=${days}`),
+  features: (m: string) => call<FeaturesBody>(`/merchants/${m}/features`),
+  decisions: (limit = 100) => call<DecisionsBody>(`/decisions?limit=${limit}`),
+  /** The merchant's open offer, or null when there is none. */
+  currentOffer: async (m: string) => {
+    try {
+      return await call<OfferResult>(`/offers/${m}`);
+    } catch (err) {
+      if (err instanceof AgentError && err.status === 404) return null;
+      throw err;
+    }
+  },
+  requestOffer: (body: { merchant: string; request: { merchant: string; issuedAt: number; requestId: string }; signature: string }) =>
+    call<OfferResult>("/offers", { method: "POST", body: JSON.stringify(body) }),
+};

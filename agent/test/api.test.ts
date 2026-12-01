@@ -177,8 +177,14 @@ describe("Routes", () => {
     const dec = (await (await a.app.request("/decisions?limit=5")).json()) as { asOfBlock: number; decisions: { decision: string }[] };
     expect(dec.asOfBlock).toBe(a.indexer.health().cursors["ahead"]);
     expect(dec.decisions.map((d) => d.decision)).toEqual(["offer"]);
-    const f = (await (await a.app.request(`/merchants/${a.merchant.address}/features`)).json()) as { tier: string; features: { count30: number } };
+    const f = (await (await a.app.request(`/merchants/${a.merchant.address}/features`)).json()) as { tier: string; features: { count30: number }; tiers: unknown[] };
     expect(f).toMatchObject({ tier: "A", features: { count30: 45 } });
+    // The tier table comes with it, A first, with the thresholds and terms the policy uses.
+    expect(f.tiers).toEqual([
+      { tier: "A", minSales: 40, minDays: 7, feeBps: 600, holdbackBps: 1000, termDays: 60 },
+      { tier: "B", minSales: 20, minDays: 4, feeBps: 900, holdbackBps: 1500, termDays: 45 },
+      { tier: "C", minSales: 10, minDays: 2, feeBps: 1200, holdbackBps: 2000, termDays: 30 },
+    ]);
     const h = (await (await a.app.request("/health")).json()) as { status: string; agent: string };
     expect(h).toMatchObject({ status: "ok", agent: "ok" });
   });

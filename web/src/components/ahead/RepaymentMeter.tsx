@@ -1,6 +1,6 @@
 import { back, clock, exact, owed as owedFmt, percent, shortOrder, withUnit } from "@/lib/format";
 import { cellRepayments, filledCells, type TicketRepayment } from "@/lib/ticket";
-import { ExternalGlyph } from "./glyphs";
+import { TxRef } from "./TxRef";
 import s from "./Ticket.module.css";
 
 export type MeterMode = "owed" | "active" | "repaid" | "blocked";
@@ -14,7 +14,6 @@ interface Props {
   mode: MeterMode;
   /** Cells covered by a sale this browser has submitted and is waiting on. */
   pendingCells?: number;
-  txUrl: (hash: string) => string | null;
 }
 
 /**
@@ -51,17 +50,11 @@ function Cells(p: Props & { cells: number; groups: number; className: string }) 
     return (
       <div key={n} className={cls} tabIndex={0} aria-label={`Cell ${n + 1}: repaid through sales`}>
         <div className={`${s.tip} ${side}`}>
-          {sales[n]!.map((r) => {
-            const url = p.txUrl(r.txHash);
-            const text = `+${withUnit(exact(r.amount))}${r.orderId ? ` · order ${shortOrder(r.orderId)}` : ""} · ${clock(r.blockTime)}`;
-            return url ? (
-              <a key={`${r.txHash}${r.orderId}`} href={url} target="_blank" rel="noreferrer">
-                {text} <ExternalGlyph />
-              </a>
-            ) : (
-              <span key={`${r.txHash}${r.orderId}`}>{text}</span>
-            );
-          })}
+          {sales[n]!.map((r) => (
+            <TxRef key={`${r.txHash}${r.orderId}`} hash={r.txHash}>
+              {`+${withUnit(exact(r.amount))}${r.orderId ? ` · order ${shortOrder(r.orderId)}` : ""} · ${clock(r.blockTime)}`}
+            </TxRef>
+          ))}
         </div>
       </div>
     );
