@@ -62,6 +62,7 @@ export async function sellFor(
       orderPaid: (m, id) => orderPaid(ctx, m, id),
       balanceOf: (who) => balanceOf(ctx, who),
       submit: via ? apiSubmit(via) : directSubmit(ctx),
+      chainTime: async () => Number((await ctx.pub.getBlock({ blockTag: "latest" })).timestamp),
     },
     merchant,
     buyers,

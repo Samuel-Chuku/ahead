@@ -45,6 +45,8 @@ export interface SalesChain {
   balanceOf(who: Address): Promise<bigint>;
   /** Submits and waits for success. Resolves with the tx hash; throws on failure. */
   submit(args: PayArgs): Promise<Hex>;
+  /** Latest block time (seconds). The authorization window starts from chain time, not this machine's clock. */
+  chainTime?(): Promise<number>;
 }
 
 export interface SalesDeps {
@@ -155,7 +157,8 @@ export async function runSales(o: SalesOptions, deps: SalesDeps): Promise<SalesS
     if (wait > 0) await sleep(wait);
     lastSubmit = now();
 
-    const validBefore = BigInt(Math.floor(now() / 1000)) + AUTH_WINDOW_S;
+    const nowS = chain.chainTime ? await chain.chainTime() : Math.floor(now() / 1000);
+    const validBefore = BigInt(nowS) + AUTH_WINDOW_S;
     const nonce = boundNonce(chain.checkout, merchant, orderId, amount);
     const sig = parseSignature(
       await buyer.signTypedData(

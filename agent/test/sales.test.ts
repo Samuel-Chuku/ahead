@@ -89,3 +89,13 @@ describe("Sales script caps", () => {
     }
   });
 });
+
+describe("Sales authorization window", () => {
+  it("starts from chain time, so a machine clock behind the chain cannot make signatures arrive expired", async () => {
+    const f = fakes();
+    const chainNow = Math.floor(f.now() / 1000) + 9 * 86_400; // the chain is 9 days ahead of this machine
+    f.chain.chainTime = async () => chainNow;
+    await runSales({ ...opts, count: 2, run: "clock" }, { chain: f.chain, merchant: MERCHANT, buyers: buyers(), now: f.now, sleep: f.sleep });
+    for (const s of f.submits) expect(s.args.validBefore).toBe(BigInt(chainNow + 600));
+  });
+});
