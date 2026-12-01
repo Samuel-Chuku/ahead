@@ -47,8 +47,10 @@
   /* ---- type ----
    The fallback INSIDE var() is required: an undefined var() with no fallback makes the whole
    font-family invalid and the browser drops to Times. next/font defines --font-archivo and
-   --font-martian in layout.tsx with axes: ["wdth"]. */
-  --ah-font-sans: var(--font-archivo, "Archivo"), "Archivo", "Helvetica Neue", Arial, sans-serif;
+   --font-martian in layout.tsx with axes: ["wdth"]. --font-archivo-arrows comes first: Google serves Archivo
+   without → and ←, so layout.tsx loads them from a local cut of the same font, limited by unicode-range to
+   those two characters. */
+  --ah-font-sans: var(--font-archivo-arrows, "Archivo Arrows"), var(--font-archivo, "Archivo"), "Archivo", "Helvetica Neue", Arial, sans-serif;
   --ah-font-mono: var(--font-martian, "Martian Mono"), "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   --ah-wdth-display: 118;   /* Archivo expanded: big numbers and page titles only */
