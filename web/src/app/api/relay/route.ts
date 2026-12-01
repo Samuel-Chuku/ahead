@@ -6,24 +6,25 @@ import {
   http,
   isAddress,
   isHex,
+  getAddress,
+  isAddressEqual,
   parseSignature,
-  parseUnits,
   type Hex,
 } from "viem";
 import { nonceManager, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
-import { aevumFork, checkoutAbi, isAnvilAccount, localAnvil, TUSD8_DECIMALS } from "@aevum-kit/aevum";
+import { aevumFork, aheadCheckoutAbi, isAnvilAccount, localAnvil } from "@aevum-kit/aevum";
 import { defaultNetwork, networkByChainId, type Network } from "@/lib/env";
 import { explain } from "@/lib/errors";
-import { priceOf } from "@/lib/order";
+import { priceOf, SHOP_MERCHANT } from "@/lib/shop";
 
 /**
- * The relayer behind "Gasless" checkout. The buyer only signs; this route submits
- * Checkout.payWithAuthorization and pays the gas from RELAYER_PRIVATE_KEY.
+ * The relayer behind the shop's gasless checkout. The buyer only signs; this route submits
+ * AheadCheckout.payWithAuthorization and pays the gas from RELAYER_PRIVATE_KEY.
  *
  * Anyone on the internet can call this route, and every transaction it sends costs YOUR gas.
  * The rails, in the order they run:
- *  1. Only YOUR Checkout, only payWithAuthorization. It never forwards arbitrary calls.
- *  2. Only the price your app set for that order (priceOf). Dust payments to burn gas are refused.
+ *  1. Only YOUR Checkout, only payWithAuthorization, only to the shop's merchant. It never forwards arbitrary calls.
+ *  2. Only the price the app sets for the basket (priceOf). Dust payments to burn gas are refused.
  *  3. Not already paid, and not already being submitted.
  *  4. Simulated first, so a bad or expired signature costs nothing.
  *  5. Rate limits per IP and per payer, and a daily cap on transactions.
@@ -142,13 +143,15 @@ export async function POST(req: Request) {
     return fail(
       isDev
         ? `Gasless mode is off on ${net.label}. Set RELAYER_PRIVATE_KEY (not an anvil key, except on local chains) and NEXT_PUBLIC_CHECKOUT_${net.key.toUpperCase()} in web/.env.local.`
-        : "Gasless mode isn't available right now. Use Standard mode.",
+        : "Gasless checkout isn't available right now. Try again later.",
       503,
     );
   }
 
-  const { orderId, from, amount, validAfter, validBefore, signature } = body;
+  const { merchant, items, orderId, from, amount, validAfter, validBefore, signature } = body;
+  if (!SHOP_MERCHANT) return fail(isDev ? "The shop has no merchant. Set NEXT_PUBLIC_MERCHANT_GOOD in web/.env.local." : "The shop isn't open right now.", 503);
   if (
+    !(typeof merchant === "string" && isAddress(merchant) && isAddressEqual(merchant, SHOP_MERCHANT)) ||
     !(typeof orderId === "string" && isHex(orderId) && orderId.length === 66) ||
     !(typeof from === "string" && isAddress(from)) ||
     !isUint(amount) || !isUint(validAfter) || !isUint(validBefore) ||
@@ -156,7 +159,10 @@ export async function POST(req: Request) {
   ) {
     return fail("Malformed payment request.");
   }
-  if (BigInt(amount) !== parseUnits(priceOf(orderId), TUSD8_DECIMALS)) return fail("The amount doesn't match this order's price.");
+  const price = priceOf(items);
+  if (price === null) return fail("That basket isn't something this shop sells.");
+  if (BigInt(amount) !== price) return fail("The amount doesn't match the basket's price.");
+  const shop = getAddress(merchant);
   const now = BigInt(Math.floor(Date.now() / 1000));
   if (BigInt(validBefore) > now + MAX_WINDOW_SECONDS) return fail("Signature window is too long (max 1 hour).");
   if (limited(`payer:${from.toLowerCase()}`, PER_PAYER_PER_MINUTE)) return fail("Too many payments from this address. Wait a minute.", 429);
@@ -173,24 +179,24 @@ export async function POST(req: Request) {
   const client = createPublicClient({ chain: net.chain, transport });
   const wallet = createWalletClient({ account, chain: net.chain, transport });
 
-  const flightKey = `${net.chain.id}:${orderId.toLowerCase()}`;
+  const flightKey = `${net.chain.id}:${shop}:${orderId.toLowerCase()}`;
   if (!claimInFlight(flightKey)) return fail("This order is already being submitted.", 409);
   try {
-    if (await client.readContract({ address: checkoutAddress, abi: checkoutAbi, functionName: "isPaid", args: [orderId] })) {
+    if (await client.readContract({ address: checkoutAddress, abi: aheadCheckoutAbi, functionName: "orderPaid", args: [shop, orderId] })) {
       inFlight.delete(flightKey);
       return fail("This order is already paid. Start a new order.", 409);
     }
     if (overDailyLimit()) {
       inFlight.delete(flightKey);
-      return fail("The relayer reached its daily limit. Use Standard mode.", 503);
+      return fail("The relayer reached its daily limit. Try again tomorrow.", 503);
     }
 
     const call = {
       account,
       address: checkoutAddress,
-      abi: checkoutAbi,
+      abi: aheadCheckoutAbi,
       functionName: "payWithAuthorization",
-      args: [orderId, from, BigInt(amount), BigInt(validAfter), BigInt(validBefore), vNum, r, s],
+      args: [shop, orderId, from, BigInt(amount), BigInt(validAfter), BigInt(validBefore), vNum, r, s],
     } as const;
     await client.simulateContract(call);
     const hash = await wallet.writeContract({ ...call, type: "legacy" });
@@ -201,7 +207,7 @@ export async function POST(req: Request) {
     // Out of gas here means the RELAYER is out of gas, not the buyer.
     if (e instanceof BaseError && /insufficient funds/i.test(e.message)) {
       console.error("[relay] relayer is out of gas", account.address);
-      return fail("The relayer is out of gas. Use Standard mode for now.", 503);
+      return fail("The relayer is out of gas. Nothing was charged; try again later.", 503);
     }
     return fail(explain(e));
   }

@@ -11,7 +11,7 @@ import { ThemeSwitch } from "./ThemeSwitch";
  * rail never links to a 404.
  */
 const NAV = [
-  { href: "/shop", label: "Shop", ready: false },
+  { href: "/shop", label: "Shop", ready: true },
   { href: "/sell", label: "Sell", ready: true },
   { href: "/lend", label: "Lend", ready: false },
   { href: "/agent", label: "Agent", ready: true },
