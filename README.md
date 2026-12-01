@@ -1,309 +1,332 @@
-# Aevum Starter Kit
+# Ahead
 
-Everything you need to build and demo a stablecoin app on **QDay Aevum testnet** (chain `44005`):
+**Working-capital advances for merchants who sell in tUSD8 on QDay Aevum, repaid automatically from their future sales.**
 
-- **Contracts (Foundry):** `Checkout.sol`, a minimal pay-per-order contract with two payment modes, plus tests that run against the real tUSD8 on a local fork.
-- **Web app (Next.js):** a setup checker, a checkout with standard and gasless payments, on-chain receipts and an activity feed. Connect with MetaMask, Rabby, any browser wallet, or WalletConnect.
-- **TypeScript examples:** sign and relay a gasless payment, read events past the 1,000-block log limit, and check a wallet's setup.
-- **`@aevum-kit/aevum`:** chain config, ABIs and helpers shared by all of the above. Import it in your own code.
+A merchant who takes payments through Ahead's checkout builds an on-chain sales history. An underwriting agent
+reads that history, decides whether to offer an advance and on what terms, and signs the offer. The merchant
+accepts it in one transaction and the principal lands in their wallet. From then on, a fixed share of every sale
+(the holdback) goes back to the lending pool, until the advance plus a flat fee is repaid. There are no
+collections and no repayment schedule: the merchant repays when, and only when, they sell.
 
-Fork it, rename `Checkout` into whatever you're building (an invoice, a ticket, payroll, a pledge), and keep the plumbing.
+It is Stripe Capital and Shopify Capital rebuilt on stablecoin rails. The financing sits inside the checkout, so
+repayment happens at the moment of sale.
 
-> **Judging counts activity on Aevum.** Contracts, payments and transfers must happen on Aevum testnet. Settling only on another chain (for example x402 on Base) doesn't count.
+The agent can never move money. It can only sign offers, and the pool contract enforces hard limits on what a
+signed offer may contain. A stolen agent key does bounded damage, and the owner shuts it off with one transaction.
+
+> **Status:** contracts and agent are live on Aevum testnet. The web app (shop, merchant, lend and agent pages)
+> is being built; until then, everything below works from the command line and the agent's HTTP API.
 
 ---
 
 ## Contents
 
-- [Quickstart (5 minutes, no funds needed)](#quickstart-5-minutes-no-funds-needed)
-- [Network details](#network-details)
-- [Get test tokens](#get-test-tokens)
-- [Deploy to Aevum testnet](#deploy-to-aevum-testnet)
-- [Deploy the web app to Vercel](#deploy-the-web-app-to-vercel)
-- [How the checkout works](#how-the-checkout-works)
-- [Things that differ from Ethereum](#things-that-differ-from-ethereum)
+- [Live on Aevum testnet](#live-on-aevum-testnet)
+- [How it works](#how-it-works)
+- [What the agent can and cannot do](#what-the-agent-can-and-cannot-do)
+- [How the underwriter decides](#how-the-underwriter-decides)
+- [Agent API](#agent-api)
 - [Project layout](#project-layout)
-- [Commands](#commands)
-- [Submitting your project](#submitting-your-project)
-- [FAQ](#faq)
+- [Run it locally](#run-it-locally)
+- [Tests](#tests)
+- [Static analysis (Slither)](#static-analysis-slither)
+- [Known limits](#known-limits)
+- [Credits and license](#credits-and-license)
 
 ---
 
-## Quickstart (5 minutes, no funds needed)
-
-You need [Node 22+](https://nodejs.org), [pnpm](https://pnpm.io/installation) and [Foundry](https://book.getfoundry.sh/getting-started/installation) (`foundryup`).
-
-```bash
-git clone --recursive https://github.com/qday-io/aevum-starter-kit.git
-cd aevum-starter-kit
-make install          # Solidity libs + JS packages
-make check            # build, Shanghai opcode check, unit tests, fork tests
-```
-
-Run the whole app against a **local copy of Aevum**, with the real tUSD8 and free test balances:
-
-```bash
-# terminal 1: local copy of Aevum testnet on 127.0.0.1:8555 (chain 440050)
-make fork
-
-# terminal 2: deploy Checkout and give yourself test money
-make deploy-fork                      # prints the Checkout address
-make deal TO=<your wallet address>    # 100 tUSD8 + 10 tQDAY, on the fork only
-
-cp web/.env.example web/.env.local
-#   NEXT_PUBLIC_NETWORKS=fork,aevum
-#   NEXT_PUBLIC_CHECKOUT_FORK=<address from deploy-fork>
-#   RELAYER_PRIVATE_KEY=<a test key, see below>   (optional: enables gasless mode)
-make dev                              # http://localhost:3000
-```
-
-Use the **Local fork / Aevum testnet** switcher in the app's header. The first time you pick the fork, your wallet offers to add "Aevum fork (local)" as a new network; after that, switching is one click and your real testnet network stays untouched.
-
-**Why the fork has its own chain ID (440050):** it copies Aevum's state (accounts, balances, tUSD8) but anything you sign there, such as an EIP-3009 authorization or a permit, can't be replayed on the real testnet, and wallets never mix the two up. `make deploy-fork` also deploys from a random address nobody has the key to, so its contract addresses can't be claimed on the real testnet.
-
-For a local relayer, any of anvil's [default test accounts](https://book.getfoundry.sh/anvil/#getting-started) works. Those keys are public, so the relayer refuses them on any chain but `make fork` and `make anvil`. When you add `aevum`, put a fresh test wallet's key in `RELAYER_PRIVATE_KEY` instead.
-
-Want an empty chain instead of a fork? `make anvil` + `make deploy-local` deploys a `MockUSD8` (same decimals, EIP-712 domain and EIP-3009 functions as tUSD8) that anyone can mint with `make mint`.
-
----
-
-## Network details
+## Live on Aevum testnet
 
 | | |
 |---|---|
-| Network | QDay Aevum Testnet |
-| Chain ID | `44005` |
-| RPC | `https://rpc-test.qday.info` (HTTPS only, no WebSocket) |
-| Explorer | https://explorer-test.qday.info |
-| Gas token | tQDAY (18 decimals) |
-| Gas price | about 1 gwei. 1 tQDAY covers hundreds of contract calls. |
-| EVM version | **Shanghai** |
-| tUSD8 | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483), 6 decimals, USDC-style (EIP-2612 `permit`, EIP-3009 signed transfers), EIP-712 domain `name: "tUSD8"`, `version: "2"` |
-| Multicall3 | `0xcA11bde05977b3631167028862bE2a173976CA11` |
+| Network | QDay Aevum testnet, chain ID `44005`, RPC `https://rpc-test.qday.info` |
+| Explorer | [explorer-test.qday.info](https://explorer-test.qday.info) (Blockscout) |
+| Token | tUSD8 [`0x4565…3483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483), 6 decimals, EIP-3009 |
+| **AheadPool** | [`0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA`](https://explorer-test.qday.info/address/0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA) (source verified) |
+| **AheadCheckout** | [`0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037`](https://explorer-test.qday.info/address/0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037) (source verified) |
+| Offer-signing agent | [`0xd3C0e8FC0f70531890Beb2E95A9Ef34fea85dd5E`](https://explorer-test.qday.info/address/0xd3C0e8FC0f70531890Beb2E95A9Ef34fea85dd5E) |
+| Deploy block | `4531473` (30 Nov 2026) |
 
-All of this is in [`packages/aevum/src/chain.ts`](packages/aevum/src/chain.ts) and [`contracts.ts`](packages/aevum/src/contracts.ts).
-
----
-
-## Get test tokens
-
-- **Discord faucet (for Builder Challenge participants):** join the [QDay Discord](https://discord.gg/bYPhjmrSfK), react ✅ in `#verify`, then run `/faucet <your address>`. You get **1 tQDAY + 5 tUSD8**, once per Discord account and once per address. No Ethereum mainnet balance needed.
-- **Web faucet:** https://faucet.qday.info. Check the page for its rules.
-- **Local fork:** `make deal TO=<address>` for unlimited test balances. Nothing leaves your machine.
-
-1 tQDAY is plenty for development: deploying `Checkout` costs well under 0.01 tQDAY.
+The addresses also live in [`packages/aevum/src/addresses.ts`](packages/aevum/src/addresses.ts), which the agent
+and the demo scripts read. The step-by-step deploy is in [`docs/deploy-aevum.md`](docs/deploy-aevum.md).
 
 ---
 
-## Deploy to Aevum testnet
+## How it works
 
-Keep your deployer key out of files and shell history. Foundry's encrypted keystore asks for the key once and a password each time:
+```
+ Buyer ──signs EIP-3009──▶ Relayer ──payWithAuthorization──▶ AheadCheckout
+                                                              │
+                                    no active advance ────────┼──▶ 100% to merchant
+                                    active advance   ─────────┼──▶ (100 - h)% to merchant
+                                                              └──▶ h% to AheadPool.recordRepayment()
 
-```bash
-cast wallet import aevum-deployer --interactive   # paste the key of a TEST wallet
-cast wallet address --account aevum-deployer      # fund this address from the faucet
+ Merchant ──signed request──▶ Underwriter agent ──reads──▶ Indexer (SQLite cache of Aevum logs)
+                                   │ deterministic policy → terms
+                                   │ LLM → plain-language rationale only
+                                   └──EIP-712 signed Offer──▶ Merchant
+ Merchant ──acceptOffer(offer, sig)──▶ AheadPool ──checks agent limits──▶ principal to merchant
 
-make deploy-aevum ACCOUNT=aevum-deployer          # uses real tUSD8; MERCHANT defaults to the deployer
-# MERCHANT=0x... make deploy-aevum ACCOUNT=aevum-deployer   to send payments elsewhere
+ Lender ──deposit / withdraw──▶ AheadPool (shares)
+ Owner  ──setAgent / revokeAgent / setLimits / pause / writeOff──▶ AheadPool
 ```
 
-Then set `NEXT_PUBLIC_CHECKOUT_AEVUM` in `web/.env.local` and add `aevum` to `NEXT_PUBLIC_NETWORKS`.
+**AheadCheckout** ([`contracts/src/AheadCheckout.sol`](contracts/src/AheadCheckout.sol)) is a multi-merchant
+checkout. Buyers pay gasless: they sign an EIP-3009 authorization and a relayer submits it. The authorization's
+nonce must equal `keccak256(checkout, merchant, orderId, amount)`, so a relayer cannot redirect a signature to a
+different merchant or order. Each `(merchant, orderId)` can be paid once. If the merchant has an open advance, the
+checkout splits the payment in the same transaction: the holdback to the pool, the rest to the merchant's payout
+address. Changing the payout address does not dodge the holdback, because the split happens in the checkout.
+The checkout has no owner.
 
-**Putting the web app online:** see [Deploy the web app to Vercel](#deploy-the-web-app-to-vercel). The same settings apply to any other host.
+**AheadPool** ([`contracts/src/AheadPool.sol`](contracts/src/AheadPool.sol)) holds lenders' tUSD8 as a simple share
+vault and the advances made from it.
 
-> Use a wallet made only for testing. Never paste a private key into chat, an issue, or a committed file.
+- `totalAssets = idleCash + outstandingPrincipal`. Fee income counts only once it is received, so the share price
+  rises on realised income only. `idleCash` is an internal counter, never `balanceOf`, so tokens sent straight to
+  the pool cannot inflate the share price.
+- Every repayment is split pro rata into principal and fee. The repayment that closes an advance clears the exact
+  principal left, so no rounding dust stays outstanding.
+- Anyone can flag an advance `Delinquent` after 7 days if it is repaying at under half the expected pace. After
+  the term ends, the owner can write off the unpaid principal; the holdback keeps running as recovery.
+- `pause()` stops new advances and deposits. Repayments, prepayment and withdrawals keep working, so a pause never
+  traps funds or breaks a merchant's checkout.
+- No upgradeability. The owner cannot move lenders' or merchants' funds.
 
-**Contract verification:** the explorer's verifier isn't working yet, so `forge verify-contract` will fail for now. Put your contract addresses and a link to the source (the exact commit) in your README and submission instead. The command, for when it's back:
-
-```bash
-forge verify-contract <address> src/Checkout.sol:Checkout --chain-id 44005 \
-  --verifier blockscout --verifier-url https://explorer-test.qday.info/api/
 ```
+None ──acceptOffer──▶ Active ──repaid == owed──▶ Repaid ──acceptOffer──▶ Active (new advance)
+                        │
+                        ├──markDelinquent──▶ Delinquent ──repaid == owed──▶ Repaid
+                        │                        │
+                        └────────────────────────┴──writeOff (after termEnd)──▶ WrittenOff
+```
+
+**The agent service** ([`agent/`](agent)) is one Node process with three parts:
+
+- **Indexer:** syncs the Ahead contracts' events and every tUSD8 `Transfer` into SQLite, 1,000 blocks per call,
+  2 confirmations behind the head, resuming 20 blocks back after a restart. The chain is the source of truth; the
+  index is a cache that can be deleted and rebuilt.
+- **Underwriter:** scores a merchant from the index, applies a fixed policy, signs an EIP-712 offer and logs the
+  decision. An LLM writes the explanation and nothing else.
+- **HTTP API:** health, offer requests, the public decision log, and a merchant's scored features.
 
 ---
 
-## Deploy the web app to Vercel
+## What the agent can and cannot do
 
-Deploy your contract first ([above](#deploy-to-aevum-testnet)), then:
+The agent key can only sign offers. It holds no tUSD8 and is not the owner. `acceptOffer` rejects any offer that
+breaks one of these checks, whatever the agent signed:
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fqday-io%2Faevum-starter-kit&root-directory=web&project-name=aevum-starter-kit&repository-name=aevum-starter-kit&env=NEXT_PUBLIC_NETWORKS%2CNEXT_PUBLIC_CHECKOUT_AEVUM%2CTRUSTED_IP_HEADER&envDefaults=%7B%22NEXT_PUBLIC_NETWORKS%22%3A%22aevum%22%2C%22TRUSTED_IP_HEADER%22%3A%22x-vercel-forwarded-for%22%7D&envDescription=Your%20Checkout%20address%20from%20%60make%20deploy-aevum%60.%20Add%20RELAYER_PRIVATE_KEY%20later%20in%20Project%20Settings%20to%20turn%20on%20gasless%20checkout.&envLink=https%3A%2F%2Fgithub.com%2Fqday-io%2Faevum-starter-kit%23deploy-the-web-app-to-vercel)
-
-The button copies this repo into your GitHub account and creates a Vercel project with **Root Directory** `web`. It asks for:
-
-| Variable | Value |
+| Check | Current limit |
 |---|---|
-| `NEXT_PUBLIC_NETWORKS` | `aevum` (prefilled). Keep it to `aevum` online: with `fork` or `local`, visitors get a "Local fork" option that points at *their own* 127.0.0.1. |
-| `NEXT_PUBLIC_CHECKOUT_AEVUM` | Your Checkout address from `make deploy-aevum`. |
-| `TRUSTED_IP_HEADER` | `x-vercel-forwarded-for` (prefilled). The relayer rate-limits on this header, which Vercel sets and visitors can't fake. |
+| The signer is the current agent, not revoked | `revokeAgent()` stops it in one transaction |
+| The agent's permission has not expired | 14 days after `setAgent` |
+| The offer has not expired and lives at most 1 hour | |
+| The nonce has not been used | |
+| The caller is the merchant named in the offer, registered in the checkout, with no open advance | |
+| Principal per merchant | at most 1.5 tUSD8 |
+| Total outstanding principal | at most 2.5 tUSD8 |
+| New principal per UTC day | at most 2 tUSD8 |
+| Fee | 3% to 12% |
+| Holdback | 5% to 25% of each sale |
+| Term | 7 to 90 days |
+| The pool has the idle cash | |
 
-Optional, in **Project Settings → Environment Variables** (then redeploy):
+The owner can change the limits with `setLimits`. They are sized for the testnet budget.
 
-| Variable | Value |
+**If the agent key leaks**, an attacker can approve at most the daily cap per day, only to registered merchants,
+only within the fee, holdback and term bounds, until the owner revokes the agent. Offers are bound to chain ID and
+pool address (EIP-712 domain `"Ahead"`, version `1`), so a signature cannot be replayed on a fork or another chain.
+
+---
+
+## How the underwriter decides
+
+The decision is deterministic code ([`agent/src/underwriter/policy.ts`](agent/src/underwriter/policy.ts)). The
+same history always gives the same answer.
+
+**Features** ([`features.ts`](agent/src/underwriter/features.ts)), over the 30 and 7 days ending at the indexer's
+safe head: sales volume and count, distinct payers, the top payer's share of volume, active UTC selling days, and
+the **wash share**: the share of volume paid by buyers the merchant funded (they received tUSD8 from the
+merchant or any payout address it has used) or by those addresses themselves. Sales under 0.01 tUSD8 count
+toward volume but not toward sales, payers or active days, so dust cannot fake a history.
+
+**Declined** when any of these holds. The first six are checked together and all that apply are returned, most
+serious first; the rest are checked in order after them:
+
+| Reason | Rule |
 |---|---|
-| `RELAYER_PRIVATE_KEY` | Turns on gasless checkout. A **fresh** wallet with a little tQDAY, never one that holds anything else, and never an anvil key (the relayer refuses those on Aevum). Mark it Sensitive. |
-| `NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM` | Your deploy block. The Activity page starts scanning there. |
-| `NEXT_PUBLIC_WC_PROJECT_ID` | Enables WalletConnect (mobile wallets). Free at [cloud.reown.com](https://cloud.reown.com). |
-| `NEXT_PUBLIC_REPO_URL` | Your repo, for the Docs page's Source link. |
+| `written_off` | The merchant has a write-off |
+| `advance_exists` | An advance is still open |
+| `wash_share` | More than 30% of volume is wash |
+| `too_few_sales` | Fewer than 10 sales in 30 days |
+| `too_few_payers` | Fewer than 5 distinct payers |
+| `payer_concentration` | One payer is more than 50% of volume |
+| `insufficient_history` | The merchant meets no tier's sales and active-days thresholds |
+| `prior_delinquency` | A past advance went delinquent, which drops one tier, and the merchant was already tier C |
+| `volume_too_low` | The principal would be under 0.05 tUSD8 because of the merchant's volume |
+| `pool_capacity` | The principal would be under 0.05 tUSD8 because of the pool's cash or caps |
 
-Doing it by hand instead: **Add New → Project**, import your repo, set **Root Directory** to `web`, add the variables above, and deploy. Keep the whole repo connected (not just `web/`): the app imports `packages/aevum` through the pnpm workspace, and Vercel reads `pnpm-lock.yaml` at the repo root.
+**Tiers** need both the sales count and the active days:
 
-> **The relayer's limits live in memory.** On Vercel each function instance has its own copy, so they slow down an attacker but don't stop one. Keep only a little tQDAY in the relayer, and move the limits to a shared store (for example Upstash Redis) if your app gets real traffic.
+| Tier | Sales (30 d) | Active days | Advance | Fee | Holdback | Term |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 40+ | 7+ | 20% of organic volume | 6% | 10% | 60 days |
+| B | 20+ | 4+ | 15% | 9% | 15% | 45 days |
+| C | 10+ | 2+ | 10% | 12% | 20% | 30 days |
 
----
+Organic volume is 30-day volume minus wash volume. The principal is the smallest of: that share of organic volume,
+the per-merchant cap, the pool's idle cash, the room under total exposure, and the room under today's cap. It is
+rounded down to 0.01 tUSD8. Terms are clamped to the pool's current on-chain bounds before signing.
 
-## How the checkout works
+**Signing.** Before signing, the agent asks the pool for its own `hashOffer` of the terms and refuses if it differs
+from the agent's digest. It refuses to sign at all if its key is missing, revoked, expired or not the pool's agent,
+or if the index is more than 30 blocks behind. A merchant asking again within the hour gets the same offer back.
 
-`Checkout` takes one token and one merchant address. Each `orderId` (any `bytes32`) can be paid once; the money goes straight to the merchant and the `Paid(orderId, payer, amount)` event is the receipt.
-
-**Standard** (two transactions, buyer pays gas):
-
-```
-buyer ── approve(Checkout, amount) ──▶ tUSD8
-buyer ── pay(orderId, amount) ───────▶ Checkout ── transferFrom ──▶ merchant
-```
-
-**Gasless** (one signature, the buyer needs no tQDAY):
-
-```
-buyer  ── signs ReceiveWithAuthorization(from, to=Checkout, value, validAfter, validBefore, nonce) ── off-chain
-relayer ── payWithAuthorization(orderId, from, amount, …, v, r, s) ──▶ Checkout
-           Checkout ── receiveWithAuthorization ──▶ tUSD8 ──▶ Checkout ──▶ merchant
-```
-
-Design choices you can reuse:
-
-- The signed `nonce` must equal `Checkout.authorizationNonce(orderId)`. That binds the signature to one order, so a relayer can't reuse it to mark a different order as paid.
-- `receiveWithAuthorization` (not `transferWithAuthorization`) means only the Checkout can pull the funds, so nobody can front-run the signature into a plain transfer.
-- The contract doesn't know prices. Your app decides what an order costs (`priceOf` in [`web/src/lib/order.ts`](web/src/lib/order.ts)) and checks `paymentOf(orderId)` **and its amount** before delivering.
-
-The web relayer ([`web/src/app/api/relay/route.ts`](web/src/app/api/relay/route.ts)) pays gas for anyone who calls it, so it has rails. Keep them if you build on it:
-
-- It only calls `payWithAuthorization` on your Checkout, never anything else.
-- It only relays the price your app set for that order. Otherwise anyone could burn your gas with 0.000001 tUSD8 payments.
-- It skips orders that are already paid or already being submitted, and simulates before sending.
-- It refuses anvil's public keys on a real network, caps the signature window at 1 hour, and rate-limits per IP and per payer with a daily cap.
-- **The limits live in memory.** That works for `next start` on one server. On serverless hosts each instance has its own copy, so move them to a shared store (Redis, your database) before going live. Set `TRUSTED_IP_HEADER` to your host's client-IP header (`x-vercel-forwarded-for` on Vercel, `cf-connecting-ip` behind Cloudflare).
-
-Known limits of this example contract, worth fixing in yours:
-
-- **Anyone can pay any order, with any amount.** `pay(orderId, 1)` marks an order as paid for 0.000001 tUSD8, and can front-run the real buyer (whose transaction then reverts with `AlreadyPaid`). Never ship on `isPaid` alone: compare the amount (and the payer, if it matters). For production, key payments by `keccak256(payer, orderId)` or have the merchant sign each quote.
-- Use unguessable order ids (the app uses random 32 bytes). Sequential invoice numbers can be claimed in advance.
-- The merchant is fixed at deploy time, and tokens sent straight to the contract are stuck.
-
-Code to read, in order:
-
-1. [`contracts/src/Checkout.sol`](contracts/src/Checkout.sol)
-2. [`contracts/test/Checkout.t.sol`](contracts/test/Checkout.t.sol): every rule above as a test
-3. [`contracts/test/fork/AevumFork.t.sol`](contracts/test/fork/AevumFork.t.sol): the same flows against the real tUSD8
-4. [`examples/src/pay-gasless.ts`](examples/src/pay-gasless.ts): sign + relay in about 40 lines
-5. [`web/src/app/checkout/page.tsx`](web/src/app/checkout/page.tsx): both modes in the UI
+**Rationale.** NEAR AI Cloud writes a two-to-three-sentence explanation from the features and the decided terms. It
+cannot change the terms. Every number in its text must match a number the agent decided or computed, and a
+decline must name its main reason; otherwise the text is thrown away and a template is used. The template is also
+used when the model is slow, down, over its daily budget of 200 calls, or cut off. The model is
+`anthropic/claude-haiku-5-5`, chosen by benchmark: it passed 20 of 20 at a 1,000-token limit with a 95th-percentile
+latency of 7.6 s. A stronger model scored the same at 16 times the cost.
 
 ---
 
-## Things that differ from Ethereum
+## Agent API
 
-| | What happens | What to do |
-|---|---|---|
-| **Shanghai EVM** | Cancun opcodes (`MCOPY`, `TSTORE`/`TLOAD`, blob ops) don't exist. Code compiled for Cancun deploys fine, then reverts with `invalid opcode`. | Keep `evm_version = "shanghai"` in `foundry.toml` (already set). `make build` runs [`tools/check-shanghai.mjs`](tools/check-shanghai.mjs) to catch it. Don't use OpenZeppelin's `*Transient` contracts. |
-| **anvil hides it** | A plain `anvil --fork-url` runs Cancun, so bad bytecode passes local tests. | Always add `--hardfork shanghai` (the Makefile does). |
-| **1,000-block log limit** | `eth_getLogs` over more than 1,000 blocks fails. | Use `getLogsChunked` from `@aevum-kit/aevum`. Store your deploy block and start from there. |
-| **No WebSocket RPC** | `watchContractEvent` over WS won't connect. | Poll over HTTPS (viem's default for `http()` transports). |
-| **Explorer verification** | Not working yet. | See [Deploy](#deploy-to-aevum-testnet). |
-| **Legacy transactions** | The kit's scripts and relayer send legacy (type 0) transactions, the same as QDay's own faucet. | `--legacy` in `forge script`, `type: "legacy"` in viem. |
+The agent listens on port 8787 inside its container.
+
+| Route | What it does |
+|---|---|
+| `GET /health` | Index status (`ok`, `stale`, `rpc_down`), safe head, lag, and the agent key's status (`ok`, `expiring`, `expired`, `revoked`, `mismatch`, `missing`) |
+| `POST /offers` | Request an offer. The body is `{merchant, request: {merchant, issuedAt, requestId}, signature}`, where the merchant signs the request as EIP-712 typed data (domain `"Ahead Offers"`, version `1`). Requests older than 5 minutes or replayed are refused |
+| `GET /offers/:merchant` | The merchant's current open offer, if any |
+| `GET /decisions?limit=` | The public decision log: features, terms, reasons, rationale and offer hash (1 to 100 entries) |
+| `GET /merchants/:address/features` | A merchant's scored features, without a decision |
+
+Offer requests are limited to 3 an hour per merchant and 30 an hour in total. Bodies over 4 KB are refused, every
+body is validated, and browsers are allowed only from the configured origins. Logs redact secret fields.
 
 ---
 
 ## Project layout
 
 ```
-contracts/            Foundry project
-  src/Checkout.sol      the example contract
-  src/mocks/MockUSD8.sol  local tUSD8 stand-in (anyone can mint)
-  test/                 unit tests + test/fork (real tUSD8 on a fork)
-  script/Deploy.s.sol   deploys to anvil, a fork or Aevum
-packages/aevum/       chain config, ABIs, EIP-3009 typed data, getLogsChunked
-web/                  Next.js app (wagmi + RainbowKit)
-  src/app/page.tsx        Setup check
-  src/app/checkout/       standard + gasless checkout
-  src/app/receipts/       receipt read from the chain
-  src/app/activity/       Paid events, read in 1,000-block chunks
-  src/app/api/relay/      gasless relayer (server-side)
-  src/app/globals.css     every color and font; edit to rebrand
-examples/             runnable TypeScript scripts
-tools/check-shanghai.mjs  fails the build on Cancun-only opcodes
-LICENSE, NOTICE.md     MIT license and third-party licenses
+contracts/          Foundry: AheadCheckout, AheadPool, tests, deploy script
+agent/              Agent service (indexer, underwriter, API) and the demo scripts
+  src/demo/         wallets, fund, register, sales, daily, recycle, wash-setup, deposit
+packages/aevum/     Chain config, ABIs and addresses shared by agent, web and examples
+web/                Next.js app and the gasless relayer (Ahead pages in progress)
+examples/           TypeScript examples from the starter kit
+tools/              Shanghai opcode check, ABI export
+docs/               Aevum deploy runbook
 ```
 
 ---
 
-## Commands
+## Run it locally
 
-```
-make install        Fetch Solidity libs and JS packages
-make build          Compile contracts and check they are Shanghai-safe
-make test           Unit tests (local, no network)
-make test-fork      Tests against the real tUSD8 on a local fork of Aevum
-make check          Build, tests and typecheck (CI also runs pnpm build)
-make anvil          Empty local chain (31337) with Aevum's EVM rules
-make fork           Local copy of Aevum testnet on 127.0.0.1:8555 (chain 440050)
-make deploy-local   Deploy MockUSD8 + Checkout to `make anvil`
-make deploy-fork    Deploy Checkout (real tUSD8) to `make fork`
-make deploy-aevum   Deploy Checkout to Aevum testnet (ACCOUNT=<keystore>)
-make mint           `make anvil` only: mint MockUSD8 (TO=, CHECKOUT=, AMOUNT=)
-make deal           `make fork` only: give TO tUSD8 and tQDAY
-make dev            Start the web app on http://localhost:3000
-```
-
-Examples (copy `examples/.env.example` to `examples/.env` first):
+You need Node 24, [pnpm](https://pnpm.io/installation), [Foundry](https://book.getfoundry.sh/getting-started/installation)
+and Docker (for the agent container).
 
 ```bash
-pnpm example check-setup      # chain, block, gas price and balances of ADDRESS
-pnpm example pay-gasless      # BUYER_KEY signs, RELAYER_KEY submits
-pnpm example read-payments    # every Paid event, 1,000 blocks at a time
+make install    # Solidity libraries and JS packages
+make check      # build, Shanghai check, contract tests, fork tests, typecheck
 ```
 
+**A full run on a local fork of Aevum** (chain `440050`, real tUSD8, nothing sent to the testnet):
+
+```bash
+make fork                                                  # terminal 1
+```
+
+```bash
+pnpm --filter agent demo:wallets                           # demo wallets in ~/.ahead/demo-wallets.json
+make deploy-fork AGENT_ADDRESS=<agent address printed above>
+```
+
+Export `POOL_ADDRESS` and `CHECKOUT_ADDRESS` from the deploy output (the scripts read Aevum's addresses from
+`packages/aevum` only on Aevum). Then fund the demo wallets, register two merchants, and make sales.
+merchant-good sells to six independent buyers; merchant-wash funds its own buyers and sells to them:
+
+```bash
+pnpm --filter agent demo:fund --network fork
+pnpm --filter agent demo:register --network fork
+pnpm --filter agent demo:sales --network fork --merchant good --count 6 --run day-1
+pnpm --filter agent demo:wash-setup --network fork
+pnpm --filter agent demo:sales --network fork --merchant wash --count 10 --run wash-1
+pnpm --filter agent demo:deposit --network fork
+```
+
+Every demo script is safe to re-run: funding tops up, registration and sales skip what is done. On Aevum each
+script prints its plan and sends nothing without `--yes`.
+
+**The agent** reads its settings from a `.env` at the repo root (see [`agent/.env.example`](agent/.env.example)).
+For Aevum, `RPC_URL` and `CHAIN_ID` are enough to index. For offers add `AGENT_PRIVATE_KEY`, and optionally
+`NEARAI_API_KEY` and `NEARAI_MODEL` (without them every rationale uses the template). On the fork, also set
+`POOL_ADDRESS`, `CHECKOUT_ADDRESS` and `DEPLOY_BLOCK`, and add the fork override, which points the container at
+`make fork`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.fork.yml up -d --build
+```
+
+```bash
+curl -s localhost:8787/health
+```
+
+On Aevum, plain `docker compose up -d --build` is enough. `AGENT_PORT` changes the host port if 8787 is taken.
+
 ---
 
-## Submitting your project
+## Tests
 
-Make it easy for judges to check your on-chain activity:
+| Suite | Command | What it covers |
+|---|---|---|
+| Contracts | `make test` | 108 tests: split conservation (fuzzed), nonce binding, order idempotency, access control, one test per `acceptOffer` check, cross-chain replay, every state transition, donation attack, reentrancy, pause, edge amounts, and invariants over random sequences of deposit, withdraw, accept, repay, prepay, donate and write-off |
+| Contracts on a fork of Aevum | `make test-fork` | Against the real tUSD8 and its EIP-3009 |
+| Agent, unit and local chain | `pnpm --filter agent test` | 118 tests: indexer (chunking, resume, reorg margin, breaker), features, policy, signing, rationale checks, API auth and limits, demo scripts on anvil |
+| Agent end to end on a fork | `pnpm --filter agent test:fork` | The real agent stack: 8 days of sales, a tier A offer for merchant-good, merchant-wash declined for wash trading, the offer accepted on-chain and repaid through sales, and the decision log, offers table and chain all agreeing |
 
-- Contract addresses on Aevum testnet (`44005`), with explorer links.
-- A link to the exact commit you deployed.
-- A few transaction hashes that show your app working (the receipt page and the activity page show them).
-- A short demo video or a live URL.
-
-Read the official rules on the DoraHacks challenge page. They win over anything here.
-
-### Licenses and credit
-
-The organizers confirmed that boilerplate, scaffolding and templates are allowed, as long as their license permits the use. This kit is MIT licensed, so you can build on it.
-
-- Put a permissive open-source license on your repo, usually MIT or Apache 2.0.
-- If you start from this kit, keep its `LICENSE` file (or its copyright notice) and say so in your README, for example: "Based on Aevum Starter Kit (MIT, PQA Labs)".
-- Keep the original copyright and license headers in any file you copy from another project.
-- Put a short comment above any code snippet you borrow, naming the source repo, author and license.
-- List your third-party dependencies and their licenses in your README or a `NOTICE` file. [NOTICE.md](NOTICE.md) shows one way to do it.
-- If you copy a whole directory or library, keep its original `LICENSE` file in that folder.
+Every rule was checked by breaking it on purpose and confirming a test fails.
 
 ---
 
-## FAQ
+## Static analysis (Slither)
 
-**Do I have to use `Checkout`?** No. It's an example. Keep the parts you need (`packages/aevum`, the chunked log reader, the setup checker) and replace the rest.
+Slither 0.11.6, run with `make slither` over `AheadPool` and `AheadCheckout` (libraries, tests, scripts and mocks
+excluded). 102 detectors, 6 results, none of them a defect:
 
-**Can I use account abstraction?** It isn't required for this challenge, and there's no officially supported bundler or paymaster. A normal wallet plus tUSD8 payments is enough. To spare users gas, use the gasless checkout in this kit (EIP-3009 with a relayer). For budgets, limits, expiry and revoke, write them into your own contract. You can deploy your own ERC-4337 setup if you want to, but the team won't support or debug it.
+| Detector | Where | Verdict |
+|---|---|---|
+| `incorrect-equality` (2) | `_checkOffer`: `s == Status.Active`, `s == Status.WrittenOff` | False positive. The detector targets strict equality on balances or time; these compare an enum. |
+| `timestamp` (3) | `markDelinquent`, `writeOff`, `_checkOffer` | Intended. The comparisons are on a 7-day grace period, terms of 7 to 90 days, a 1-hour offer lifetime and a 14-day agent permission. A block producer can shift a timestamp by seconds, which cannot change any of these outcomes in a useful way. |
+| `cyclomatic-complexity` (1) | `_checkOffer` (19) | Intended. It is the list of `acceptOffer` checks in order, one branch each, and each has its own test. |
 
-**Can I use Hardhat?** Yes. Set `evmVersion: "shanghai"` in the Solidity settings, and `hardfork: "shanghai"` for the Hardhat network.
+AheadCheckout had no findings.
 
-**My transaction fails with `invalid opcode`.** You compiled for Cancun. See [Things that differ from Ethereum](#things-that-differ-from-ethereum).
-
-**`eth_getLogs` errors on a big range.** Split it into 1,000-block chunks with `getLogsChunked`.
-
-**Where do I ask for help?** In the [QDay Discord](https://discord.gg/bYPhjmrSfK)'s Builder Challenge channels (verify first to see them), Monday to Friday, 10:00 to 18:00 HKT.
-
-**`pnpm audit` reports high advisories in `zod` and `decode-uri-component`.** Both come in through WalletConnect (`@reown/appkit-wallet` pins `zod` 3.22.4; `@walletconnect/utils` 2.21 uses `query-string`). They run only in the browser, are only reached when you set `NEXT_PUBLIC_WC_PROJECT_ID`, and at worst slow down the user's own tab. The relay route doesn't load them. The fix is upstream: RainbowKit moving to wagmi 3 brings WalletConnect 2.26, which drops `query-string`. Forcing newer versions with `pnpm.overrides` swaps in major versions WalletConnect wasn't tested with, so the kit doesn't.
+**Tests and static analysis are not an audit.** These contracts have not been audited and run on testnet only.
 
 ---
 
-MIT licensed, © 2026 PQA Labs. See [LICENSE](LICENSE). Third-party licenses are listed in [NOTICE.md](NOTICE.md).
+## Known limits
+
+- **A merchant can avoid the holdback** by sending customers to a different checkout. Advances are sized at a
+  fraction of organic volume, delinquency is flagged publicly, and a write-off is a permanent decline. Closing this
+  fully needs merchant identity at the QDay level. Stripe Capital accepts the same exposure with merchants who could
+  move to another processor.
+- **Wash detection is one hop.** It catches buyers the merchant funded directly; a chain of intermediaries is not
+  followed. It also only sees funding from 7 days before the deploy onward.
+- **One owner key.** The owner is an externally owned account for the prototype. A multisig or a QDay smart account
+  is the next step. The owner can pause and write off, but cannot move funds.
+- **One agent service.** If it is down, the checkout and repayments keep working; merchants just cannot get new
+  offers. The relayer's rate limits are in memory and do not hold across serverless instances.
+- **Testnet only.** Limits are sized for a 5 tUSD8 testnet budget.
+
+---
+
+## Credits and license
+
+Ahead is built on the [Aevum Starter Kit](https://github.com/qday-io/aevum-starter-kit) by QDay, whose checkout,
+gasless relayer, `@aevum-kit/aevum` package and examples it reuses. MIT licensed: see [LICENSE](LICENSE) and
+[NOTICE.md](NOTICE.md).

@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Ahead agent service: chain indexer and health endpoint (offers come in Phase 3), plus the demo scripts.",
+  "description": "Ahead agent service: chain indexer, underwriter and offer API, plus the demo scripts.",
   "engines": {
     "node": ">=24"
   },
