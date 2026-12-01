@@ -1,4 +1,4 @@
--- Ahead index (design doc Section 18, item 7, D6). Everything here is rebuildable from chain.
+-- Ahead index (design doc Section 18, item 7). Everything here is rebuildable from chain.
 -- Amounts are TEXT decimal strings of raw 6-decimal units. Addresses and hashes are lowercase hex.
 
 CREATE TABLE IF NOT EXISTS ahead_events (
@@ -62,3 +62,40 @@ CREATE TABLE IF NOT EXISTS blocks (
   number INTEGER PRIMARY KEY,
   time   INTEGER NOT NULL
 );
+
+-- Underwriter (design doc Section 18, item 8). Not rebuildable from chain: back these up with the volume.
+
+-- Every offer the agent signed. status: open (can be returned again), stale (no longer within the pool's
+-- caps or replaced), accepted (OfferAccepted indexed), expired.
+CREATE TABLE IF NOT EXISTS offers (
+  offer_hash   TEXT    PRIMARY KEY,  -- pool.hashOffer(offer), the EIP-712 digest
+  merchant     TEXT    NOT NULL,
+  principal    TEXT    NOT NULL,     -- raw 6-decimal units
+  fee_bps      INTEGER NOT NULL,
+  holdback_bps INTEGER NOT NULL,
+  term_days    INTEGER NOT NULL,
+  nonce        TEXT    NOT NULL,     -- uint256 as a decimal string
+  expires_at   INTEGER NOT NULL,     -- unix seconds
+  signature    TEXT    NOT NULL,
+  decision_id  INTEGER NOT NULL,
+  status       TEXT    NOT NULL DEFAULT 'open',
+  created_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS offers_merchant_status ON offers (merchant, status);
+
+-- Every underwriting decision (offer or decline), for the /agent page.
+CREATE TABLE IF NOT EXISTS decisions (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  merchant         TEXT    NOT NULL,
+  created_at       INTEGER NOT NULL,
+  as_of_block      INTEGER NOT NULL,
+  decision         TEXT    NOT NULL,  -- 'offer' or 'decline'
+  reasons_json     TEXT    NOT NULL,  -- decline reasons in priority order; [] for an offer
+  tier             TEXT,
+  terms_json       TEXT,              -- principal, fee, holdback, term, fee amount, total owed
+  features_json    TEXT    NOT NULL,
+  rationale        TEXT,
+  rationale_source TEXT,              -- 'llm' or 'template'
+  offer_hash       TEXT
+);
+CREATE INDEX IF NOT EXISTS decisions_merchant ON decisions (merchant, id);

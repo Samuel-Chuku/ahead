@@ -5,6 +5,10 @@ import { createLogger } from "./log";
 import { RpcClient, viemReader } from "./rpc/client";
 import { createApp } from "./server";
 import { SqliteStore } from "./store/sqlite";
+import { privateKeyToAccount } from "viem/accounts";
+import { AgentMonitor } from "./underwriter/agentStatus";
+import { viemPoolReader } from "./underwriter/chain";
+import { Underwriter } from "./underwriter/service";
 
 let config: ReturnType<typeof loadConfig>;
 try {
@@ -67,14 +71,32 @@ log.info(
   },
   "agent starting",
 );
+// The offer-signing key. Only its address is ever logged.
+const account = config.AGENT_PRIVATE_KEY ? privateKeyToAccount(config.AGENT_PRIVATE_KEY as `0x${string}`) : undefined;
+const reader = viemPoolReader(config.RPC_URL, config.deployment.pool, config.RPC_TIMEOUT_MS);
+const monitor = new AgentMonitor(reader, account?.address, undefined, log);
+const underwriter = new Underwriter({
+  store,
+  indexer,
+  reader,
+  monitor,
+  account,
+  chainId,
+  pool: config.deployment.pool,
+  log,
+});
+void underwriter;
+
 indexer.start();
-const server = serve({ fetch: createApp(indexer).fetch, port: config.PORT }, (info) =>
+monitor.start();
+const server = serve({ fetch: createApp({ indexer, agentStatus: () => monitor.status() }).fetch, port: config.PORT }, (info) =>
   log.info({ port: info.port }, "http listening"),
 );
 
 const shutdown = async (signal: string) => {
   log.info({ signal }, "shutting down");
   server.close();
+  monitor.stop();
   await indexer.stop();
   await store.close();
   process.exit(0);

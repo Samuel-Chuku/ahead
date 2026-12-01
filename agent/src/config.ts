@@ -23,7 +23,13 @@ const envSchema = z.object({
   CHECKOUT_ADDRESS: address.optional(),
   DEPLOY_BLOCK: z.coerce.bigint().nonnegative().optional(),
 
-  // Sync (design doc Section 18, item 7, D5).
+  // Underwriter. The offer-signing key; never logged. Without it the service indexes only and refuses offers.
+  AGENT_PRIVATE_KEY: z
+    .string()
+    .regex(/^0x[0-9a-fA-F]{64}$/, "must be 0x followed by 64 hex characters")
+    .optional(),
+
+  // Sync (design doc Section 18, item 7).
   CONFIRMATIONS: int(2),
   MAX_BLOCK_RANGE: int(1000, 1, 1000),
   MAX_CHUNKS_PER_TICK: int(20, 1),
@@ -32,7 +38,7 @@ const envSchema = z.object({
   TRANSFER_LOOKBACK_BLOCKS: int(604_800),
   MAX_LAG: int(30),
 
-  // RPC limits (D5).
+  // RPC limits.
   RPC_TIMEOUT_MS: int(10_000, 1),
   RPC_RETRIES: int(3, 0, 10),
   RPC_CONCURRENCY: int(5, 1),

@@ -1,7 +1,7 @@
 import type { Store } from "../store/Store";
 import { fundingEdges, salesFor } from "../indexer/queries";
 
-/** Design doc Section 18, item 8 (P2). */
+/** Merchant features the underwriter scores (design doc Section 18, item 8). */
 export const DAY = 86_400;
 export const WINDOW_LONG_DAYS = 30;
 export const WINDOW_SHORT_DAYS = 7;
@@ -32,9 +32,9 @@ export interface Features {
   washShareBps: number;
   /** volume30 - washVolume30. */
   organic30: string;
-  /** P4: any WrittenOff advance. */
+  /** History: any WrittenOff advance. */
   writtenOff: boolean;
-  /** P4: a past Delinquent advance that later reached AdvanceClosed. */
+  /** History: a past Delinquent advance that later reached AdvanceClosed. */
   delinquentThenClosed: boolean;
 }
 

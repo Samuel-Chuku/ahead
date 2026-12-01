@@ -115,7 +115,7 @@ describe("Tiers", () => {
     expect(tier(10, 1)).toBe("insufficient_history");
   });
 
-  it("a past delinquency that closed drops one tier, and from C declines (P4)", () => {
+  it("a past delinquency that closed drops one tier, and from C declines", () => {
     expect(tier(45, 8, true)).toBe("B");
     expect(tier(25, 5, true)).toBe("C");
     expect(tier(12, 2, true)).toBe("prior_delinquency");

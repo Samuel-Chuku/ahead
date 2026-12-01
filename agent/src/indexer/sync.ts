@@ -38,7 +38,7 @@ export const defaultSyncOptions: SyncOptions = {
   tickMs: 5000,
 };
 
-/** The two streams (D4): every checkout and pool log, and every tUSD8 Transfer from the lookback block. */
+/** The two streams: every checkout and pool log, and every tUSD8 Transfer from the lookback block. */
 export function aheadStreams(deployment: Deployment, transferLookbackBlocks: number): StreamSpec[] {
   const contracts = { checkout: deployment.checkout, pool: deployment.pool };
   const lookback = BigInt(transferLookbackBlocks);

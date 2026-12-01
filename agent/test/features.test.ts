@@ -52,7 +52,7 @@ describe("Features", () => {
       count7: 2,
       payers30: 4,
       activeDays30: 4, // days 15, 20, 35, 39
-      topPayerShareBps: 6250, // P0: 150,000 of 240,000
+      topPayerShareBps: 6250, // payer P[0] paid 150,000 of 240,000
       washVolume30: "0",
       washShareBps: 0,
       organic30: "240000",
@@ -127,7 +127,7 @@ describe("Features", () => {
     expect(f4.delinquentThenClosed).toBe(false);
     expect(f4.writtenOff).toBe(true);
 
-    // "Later" matters: a close recorded before the delinquency does not count (P4).
+    // "Later" matters: a close recorded before the delinquency does not count.
     const c5 = chainAtDay40();
     c5.poolEvent(at(10), "AdvanceClosed", { advanceId: 1n, merchant: M });
     c5.poolEvent(at(20), "Delinquent", { advanceId: 1n, merchant: M });

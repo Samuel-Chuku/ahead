@@ -1,6 +1,6 @@
 import type { Features } from "./features";
 
-/** On-chain pool state read at decision time (P3). Amounts are raw 6-decimal units. */
+/** On-chain pool state read at decision time. Amounts are raw 6-decimal units. */
 export interface PoolState {
   limits: {
     maxPerMerchant: bigint;
@@ -41,14 +41,14 @@ export type DeclineReason = (typeof DECLINE_REASONS)[number];
 
 export type Tier = "A" | "B" | "C";
 
-/** P3 tier table. Both thresholds must be met. */
+/** Tier table. Both thresholds must be met. */
 export const TIERS: { tier: Tier; minSales: number; minDays: number; multiplierBps: number; feeBps: number; holdbackBps: number; termDays: number }[] = [
   { tier: "A", minSales: 40, minDays: 7, multiplierBps: 10_000, feeBps: 600, holdbackBps: 1_000, termDays: 60 },
   { tier: "B", minSales: 20, minDays: 4, multiplierBps: 7_500, feeBps: 900, holdbackBps: 1_500, termDays: 45 },
   { tier: "C", minSales: 10, minDays: 2, multiplierBps: 5_000, feeBps: 1_200, holdbackBps: 2_000, termDays: 30 },
 ];
 
-/** P3 decline floors. */
+/** Decline floors. */
 export const FLOORS = { minSales: 10, minPayers: 5, maxTopPayerBps: 5_000, maxWashBps: 3_000 } as const;
 /** 20% of organic volume, before the tier multiplier. */
 export const ADVANCE_RATE_BPS = 2_000n;
@@ -76,18 +76,18 @@ const min = (a: bigint, b: bigint) => (a < b ? a : b);
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
 const sortReasons = (r: DeclineReason[]) => [...new Set(r)].sort((a, b) => DECLINE_REASONS.indexOf(a) - DECLINE_REASONS.indexOf(b));
 
-/** The tier a merchant reaches on count and active days alone, before history (P3). */
+/** The tier a merchant reaches on count and active days alone, before history. */
 export function baseTier(f: Pick<Features, "count30" | "activeDays30">): Tier | undefined {
   return TIERS.find((t) => f.count30 >= t.minSales && f.activeDays30 >= t.minDays)?.tier;
 }
 
-/** P4: a past delinquency that closed drops one tier; from C there is no tier left. */
+/** History: a past delinquency that closed drops one tier; from C there is no tier left. */
 export function tierAfterHistory(tier: Tier | undefined, f: Pick<Features, "delinquentThenClosed">): Tier | undefined {
   if (!tier || !f.delinquentThenClosed) return tier;
   return tier === "A" ? "B" : tier === "B" ? "C" : undefined;
 }
 
-/** Principal and which of the five bounds was binding (P3). Not rounded. */
+/** Principal and which of the five bounds was binding. Not rounded. */
 export function principalCap(organic: bigint, tier: Tier, pool: PoolState): { amount: bigint; binding: PrincipalBound } {
   const t = TIERS.find((x) => x.tier === tier)!;
   const nonNeg = (v: bigint) => (v > 0n ? v : 0n);
@@ -115,7 +115,7 @@ export function termsFor(tier: Tier, principal: bigint, pool: PoolState): Terms 
   return { principal, feeBps, holdbackBps, termDays, fee, totalOwed: principal + fee };
 }
 
-/** The underwriting decision (P3, P4). Pure: features from the index, pool state from the chain. */
+/** The underwriting decision. Pure: features from the index, pool state from the chain. */
 export function decide(f: Features, pool: PoolState): Decision {
   const reasons: DeclineReason[] = [];
   if (f.writtenOff || pool.advanceStatus === 4) reasons.push("written_off");

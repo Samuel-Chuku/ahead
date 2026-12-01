@@ -6,7 +6,7 @@ import { rig } from "./helpers/setup";
 async function health(r: ReturnType<typeof rig>) {
   const res = await createApp(r.indexer).request("/health");
   expect(res.status).toBe(200);
-  return res.json() as Promise<{ safeHead: number; cursors: Record<string, number>; lag: number; status: string }>;
+  return res.json() as Promise<{ safeHead: number; cursors: Record<string, number>; lag: number; status: string; agent: string }>;
 }
 
 describe("Lag and health", () => {
@@ -14,7 +14,7 @@ describe("Lag and health", () => {
     const chain = new FakeChain(2002n);
     const r = rig({ chain });
     await r.indexer.syncTo();
-    expect(await health(r)).toEqual({ safeHead: 2000, cursors: { ahead: 2000, tusd8: 2000 }, lag: 0, status: "ok" });
+    expect(await health(r)).toEqual({ safeHead: 2000, cursors: { ahead: 2000, tusd8: 2000 }, lag: 0, status: "ok", agent: "missing" });
 
     // The chain moves 30 blocks while the indexer is not allowed to catch up.
     chain.head = 2032n;
@@ -52,6 +52,6 @@ describe("Lag and health", () => {
 
   it("reports stale before the first successful tick", async () => {
     const r = rig();
-    expect(await health(r)).toEqual({ safeHead: null, cursors: {}, lag: null, status: "stale" });
+    expect(await health(r)).toEqual({ safeHead: null, cursors: {}, lag: null, status: "stale", agent: "missing" });
   });
 });

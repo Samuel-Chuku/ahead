@@ -1,4 +1,4 @@
-// Fork integration (design doc Section 18, item 7, D8). Starts its own `make fork`-style anvil on a free port
+// Fork integration (design doc Section 18, item 7). Starts its own `make fork`-style anvil on a free port
 // (chain 440050, forked from Aevum's public RPC, which is only read), deploys with the Phase 1 script, runs the
 // demo scripts, then runs the real indexer loop (5 s ticks, real RPC limits) until it catches up.
 import { readFileSync, writeFileSync } from "node:fs";
