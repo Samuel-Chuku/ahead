@@ -7,6 +7,8 @@ import { DAY } from "../src/underwriter/features";
 import { offerHash } from "../src/underwriter/offers";
 import type { PoolState } from "../src/underwriter/policy";
 import { recoverOfferSigner, RefusedError, Underwriter, type RationaleWriter } from "../src/underwriter/service";
+import { NearAiClient, rationaleWriter, type FetchFn } from "../src/underwriter/llm";
+import { templateRationale } from "../src/underwriter/rationale";
 import { BASE_TIME, DEP, FakeChain, addr } from "./helpers/fakeChain";
 import { rig } from "./helpers/setup";
 
@@ -55,7 +57,7 @@ class FakePool implements PoolReader {
   usedNonce = async (n: bigint) => this.used.has(n);
 }
 
-async function setup(o: { account?: LocalAccount | null; chain?: FakeChain } = {}) {
+async function setup(o: { account?: LocalAccount | null; chain?: FakeChain; rationale?: RationaleWriter } = {}) {
   const chain = o.chain ?? goodChain();
   const r = rig({ chain });
   await r.indexer.syncTo();
@@ -65,7 +67,7 @@ async function setup(o: { account?: LocalAccount | null; chain?: FakeChain } = {
   const pool = new FakePool(chain, (account ?? key).address);
   const monitor = new AgentMonitor(pool, account?.address, () => pool.now);
   await monitor.refresh();
-  const rationale = vi.fn<RationaleWriter>(async () => ({ text: "ok", source: "template" as const }));
+  const rationale = vi.fn<RationaleWriter>(o.rationale ?? (async () => ({ text: "ok", source: "template" as const })));
   const uw = new Underwriter({ store: r.store, indexer: r.indexer, reader: pool, monitor, account, chainId: CHAIN_ID, pool: DEP.pool, rationale, now: () => pool.now });
   const rows = async () => {
     const [x] = await r.store.query<{ o: number; d: number }>("SELECT (SELECT count(*) FROM offers) AS o, (SELECT count(*) FROM decisions) AS d");
@@ -300,5 +302,40 @@ describe("Decisions and preview", () => {
     expect(p.features.count30).toBe(45);
     expect(s.signSpy).not.toHaveBeenCalled();
     expect(await s.rows()).toEqual({ o: 0, d: 0 });
+  });
+});
+
+describe("LLM failure (in the offer flow)", () => {
+  it("timeout, 5xx and an open breaker each produce the template rationale and still return the signed offer", async () => {
+    const hang: FetchFn = async (_u, init) => new Promise((_r, rej) => init.signal?.addEventListener("abort", () => rej(new Error("aborted"))));
+    const http500: FetchFn = async () => new Response("down", { status: 500 });
+    const opened = new NearAiClient({ apiKey: "k", model: "m", timeoutMs: 50 }, http500);
+    for (let i = 0; i < 3; i++) opened.breaker.failure();
+    for (const c of [
+      new NearAiClient({ apiKey: "k", model: "m", timeoutMs: 50 }, hang),
+      new NearAiClient({ apiKey: "k", model: "m", timeoutMs: 50 }, http500),
+      opened,
+    ]) {
+      const s = await setup({ rationale: rationaleWriter(c) });
+      const r = await s.uw.requestOffer(M);
+      expect(r.decision).toBe("offer");
+      expect(r.signature).toMatch(/^0x[0-9a-f]{130}$/);
+      expect(r.rationaleSource).toBe("template");
+      expect(r.rationale).toBe(templateRationale(
+        { decision: "offer", tier: "A", binding: "volume", reasons: [], terms: { principal: 990_000n, feeBps: 600, holdbackBps: 1000, termDays: 60, fee: 59_400n, totalOwed: 1_049_400n } },
+        r.features,
+      ));
+      const [row] = await s.store.query<{ rationale_source: string }>("SELECT rationale_source FROM decisions WHERE id = ?", [r.decisionId]);
+      expect(row!.rationale_source).toBe("template");
+    }
+  });
+
+  it("a valid LLM draft is stored with source llm", async () => {
+    const text =
+      "Approved at tier A: an advance of 0.99 tUSD8 with a 6% fee, a 10% holdback and a 60-day term, based on 45 sales from 6 buyers over 9 active days.";
+    const ok: FetchFn = async () => new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), { status: 200 });
+    const s = await setup({ rationale: rationaleWriter(new NearAiClient({ apiKey: "k", model: "m" }, ok)) });
+    const r = await s.uw.requestOffer(M);
+    expect(r).toMatchObject({ rationale: text, rationaleSource: "llm" });
   });
 });

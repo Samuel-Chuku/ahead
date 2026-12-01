@@ -29,6 +29,14 @@ const envSchema = z.object({
     .regex(/^0x[0-9a-fA-F]{64}$/, "must be 0x followed by 64 hex characters")
     .optional(),
 
+  // LLM rationale (NEAR AI Cloud). Without a key and model, every rationale is the template.
+  NEARAI_API_KEY: z.string().min(1).optional(),
+  NEARAI_MODEL: z.string().min(1).optional(),
+  NEARAI_BASE_URL: z.url().default("https://cloud-api.near.ai/v1"),
+  // Failures (LLM, later the relayer) as JSON lines; optional Discord alerts.
+  ERRORS_LOG: z.string().min(1).default("./logs/errors.jsonl"),
+  DISCORD_WEBHOOK_URL: z.url().optional(),
+
   // Sync (design doc Section 18, item 7).
   CONFIRMATIONS: int(2),
   MAX_BLOCK_RANGE: int(1000, 1, 1000),

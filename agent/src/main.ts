@@ -8,6 +8,7 @@ import { SqliteStore } from "./store/sqlite";
 import { privateKeyToAccount } from "viem/accounts";
 import { AgentMonitor } from "./underwriter/agentStatus";
 import { viemPoolReader } from "./underwriter/chain";
+import { DeadLetters, NearAiClient, rationaleWriter } from "./underwriter/llm";
 import { Underwriter } from "./underwriter/service";
 
 let config: ReturnType<typeof loadConfig>;
@@ -75,6 +76,12 @@ log.info(
 const account = config.AGENT_PRIVATE_KEY ? privateKeyToAccount(config.AGENT_PRIVATE_KEY as `0x${string}`) : undefined;
 const reader = viemPoolReader(config.RPC_URL, config.deployment.pool, config.RPC_TIMEOUT_MS);
 const monitor = new AgentMonitor(reader, account?.address, undefined, log);
+const deadLetters = new DeadLetters(config.ERRORS_LOG, config.DISCORD_WEBHOOK_URL, fetch, log);
+const llm =
+  config.NEARAI_API_KEY && config.NEARAI_MODEL
+    ? new NearAiClient({ apiKey: config.NEARAI_API_KEY, model: config.NEARAI_MODEL, baseUrl: config.NEARAI_BASE_URL })
+    : undefined;
+log.info({ llm: llm ? config.NEARAI_MODEL : "template only" }, "rationale writer");
 const underwriter = new Underwriter({
   store,
   indexer,
@@ -83,6 +90,7 @@ const underwriter = new Underwriter({
   account,
   chainId,
   pool: config.deployment.pool,
+  rationale: rationaleWriter(llm, deadLetters, log),
   log,
 });
 void underwriter;
