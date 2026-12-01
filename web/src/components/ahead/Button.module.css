@@ -1,0 +1,77 @@
+/* Ticket button: a slab with a notch cut into each end. */
+.button {
+  --notch: 6px; /* half of --ah-notch */
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  height: var(--ah-control-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ah-r-control);
+  background: var(--ah-slab);
+  color: var(--ah-on-slab);
+  font: inherit;
+  font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-body);
+  line-height: var(--ah-lh-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ah-fast) var(--ah-ease);
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 0 50%, transparent calc(var(--notch) - 0.5px), #000 var(--notch)) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 50%, transparent calc(var(--notch) - 0.5px), #000 var(--notch)) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at 0 50%, transparent calc(var(--notch) - 0.5px), #000 var(--notch)) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 50%, transparent calc(var(--notch) - 0.5px), #000 var(--notch)) right / 51% 100% no-repeat;
+}
+.button:hover:not(:disabled) { background: color-mix(in srgb, var(--ah-slab) 88%, var(--ah-ground)); }
+.button:active:not(:disabled) { transform: translateY(1px); }
+
+.label { display: inline-flex; align-items: center; padding: 0 var(--ah-s6); }
+
+/* The stub: one glyph left of a dashed vertical rule, 16px in from the left notch. */
+.stub {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  margin-left: var(--notch);
+  border-right: 0;
+  background: repeating-linear-gradient(180deg, var(--ah-on-slab-2) 0 4px, transparent 4px 8px) right / var(--ah-bw) 100% no-repeat;
+}
+.stub + .label { padding-left: var(--ah-s4); }
+.swatch {
+  width: 24px;
+  height: 12px;
+  background: radial-gradient(color-mix(in srgb, var(--ah-on-slab) 55%, transparent) 1px, transparent 1.2px) 0 0 / 4px 4px;
+}
+
+.button:disabled { cursor: not-allowed; }
+.disabled,
+.disabled:hover {
+  background: var(--ah-sunk);
+  color: var(--ah-ink-3);
+  outline: var(--ah-bw) dashed var(--ah-ink-3);
+  outline-offset: calc(var(--ah-bw) * -1);
+}
+.disabled .stub { background-image: repeating-linear-gradient(180deg, var(--ah-ink-3) 0 4px, transparent 4px 8px); }
+.busy { cursor: progress; }
+
+/* Outline (secondary): same shape, no fill. */
+.outline {
+  background: transparent;
+  color: var(--ah-ink);
+  outline: var(--ah-bw) solid var(--ah-ink);
+  outline-offset: calc(var(--ah-bw) * -1);
+}
+.outline:hover:not(:disabled) { background: var(--ah-sunk); }
+.outline .stub { background-image: repeating-linear-gradient(180deg, var(--ah-ink) 0 4px, transparent 4px 8px); }
+
+.small {
+  --notch: 4px;
+  height: var(--ah-control-h-sm);
+  font-size: var(--ah-size-small);
+  line-height: var(--ah-lh-small);
+}
+.small .label { padding: 0 var(--ah-s4); }

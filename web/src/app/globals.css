@@ -133,6 +133,28 @@ code, .mono { font-family: var(--ah-font-mono); font-size: 0.9em; }
 h1, h2, h3 { font-family: var(--ah-font-sans); text-wrap: balance; margin: 0; }
 p { margin: 0; }
 
+/* Ahead type primitives, shared by every component. */
+.ah-label {
+  font-family: var(--ah-font-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ah-ink-3);
+}
+/* An address or hash inside a label keeps its own case. */
+.ah-label .ah-case { text-transform: none; letter-spacing: 0; }
+.ah-mono { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-variant-numeric: tabular-nums; }
+.ah-display {
+  font-weight: var(--ah-weight-display);
+  font-variation-settings: "wdth" var(--ah-wdth-display);
+  font-variant-numeric: tabular-nums;
+}
+/* Glyphs (→ ← ↗ + − × ✓ ·) are set in Archivo, never left to a fallback or emoji font. */
+.ah-glyph { font-family: var(--ah-font-sans); font-variant-emoji: text; font-variation-settings: "wdth" var(--ah-wdth-body); }
+.ah-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* ---------- layout ---------- */
 .shell { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
 main.shell { padding-top: 48px; padding-bottom: 72px; display: flex; flex-direction: column; gap: 32px; }

@@ -1,0 +1,282 @@
+/* ===== The Advance Ticket: two stubs and a perforation strip, stacked ===== */
+.ticket {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  max-width: 800px;
+}
+
+.stubTop,
+.perf,
+.stubBottom { background: var(--ah-surface); min-width: 0; }
+
+.stubTop {
+  border-radius: var(--ah-r-panel) var(--ah-r-panel) 0 0;
+  padding: var(--ah-s6);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  -webkit-mask:
+    radial-gradient(circle 12px at 0 100%, transparent 11.5px, #000 12px) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 100%, transparent 11.5px, #000 12px) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 12px at 0 100%, transparent 11.5px, #000 12px) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 100%, transparent 11.5px, #000 12px) right / 51% 100% no-repeat;
+}
+.stubBottom {
+  border-radius: 0 0 var(--ah-r-panel) var(--ah-r-panel);
+  padding: var(--ah-s6);
+  display: flex;
+  flex-direction: column;
+  -webkit-mask:
+    radial-gradient(circle 12px at 0 0, transparent 11.5px, #000 12px) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 0, transparent 11.5px, #000 12px) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 12px at 0 0, transparent 11.5px, #000 12px) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% 0, transparent 11.5px, #000 12px) right / 51% 100% no-repeat;
+}
+.perf {
+  height: var(--ah-bw);
+  -webkit-mask: linear-gradient(90deg, transparent 12px, #000 12px calc(100% - 12px), transparent calc(100% - 12px));
+  mask: linear-gradient(90deg, transparent 12px, #000 12px calc(100% - 12px), transparent calc(100% - 12px));
+}
+.perf > i { display: block; height: var(--ah-bw); margin: 0 28px; background: var(--ah-perf); }
+
+/* Owed (an offer not yet accepted): dashed outline on each piece; the masks cut it at the notches. */
+.owed .stubTop,
+.owed .stubBottom { outline: var(--ah-bw) dashed var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); }
+/* Pending (accepting): the same outline, solid. */
+.pending .stubTop,
+.pending .stubBottom { outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); }
+
+/* ----- Top stub: route ----- */
+.route {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--ah-s4);
+  align-items: center;
+}
+.end { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
+.endRight { align-items: flex-end; text-align: right; }
+.pool { font-weight: var(--ah-weight-strong); }
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-small);
+  line-height: var(--ah-lh-body);
+}
+.leg { display: flex; align-items: center; gap: var(--ah-s2); min-width: 0; }
+.leg > hr { flex: 1 1 0; min-width: 8px; height: var(--ah-bw); margin: 0; border: 0; background: var(--ah-perf); }
+.legText {
+  font-family: var(--ah-font-mono);
+  font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ah-r-chip);
+  background: transparent;
+  color: var(--ah-ink-2);
+  cursor: pointer;
+  font: inherit;
+}
+.copy:hover { color: var(--ah-ink); background: var(--ah-sunk); }
+
+/* ----- Top stub: principal and terms ----- */
+.principalRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--ah-s4) var(--ah-s8);
+}
+.principal { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
+.principalValue {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ah-s2);
+  font-size: var(--ah-size-num-l);
+  line-height: var(--ah-lh-num-l);
+}
+.unit {
+  font-size: var(--ah-size-h3);
+  line-height: var(--ah-lh-h3);
+  font-weight: var(--ah-weight-strong);
+  font-variation-settings: "wdth" var(--ah-wdth-body);
+}
+.terms { display: flex; gap: var(--ah-s8); margin: 0; }
+.term { display: flex; flex-direction: column; align-items: flex-end; gap: var(--ah-s1); }
+.termValue {
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-body);
+  line-height: var(--ah-lh-body);
+  white-space: nowrap;
+  margin: 0;
+}
+
+/* ----- Top stub: stamps ----- */
+.stamps { display: flex; align-items: center; gap: var(--ah-s2); flex-wrap: wrap; }
+.stampsRight { margin-left: auto; }
+
+/* ----- Bottom stub: meter header ----- */
+.meterHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--ah-s4);
+  margin-bottom: var(--ah-s4);
+}
+.big { font-size: var(--ah-size-h1); line-height: var(--ah-lh-h1); }
+.of {
+  font-size: var(--ah-size-body);
+  line-height: var(--ah-lh-body);
+  font-weight: var(--ah-weight-strong);
+  font-variation-settings: "wdth" var(--ah-wdth-body);
+  color: var(--ah-ink-2);
+  margin-left: var(--ah-s2);
+}
+.headRight { display: flex; flex-direction: column; align-items: flex-end; text-align: right; margin-left: auto; }
+.meterHead .ah-label,
+.of { white-space: nowrap; }
+
+/* ----- Footnote ----- */
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ah-s2) var(--ah-s4);
+  margin-top: var(--ah-s4);
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+}
+.footRight { color: var(--ah-ink-2); }
+.footLink { display: inline-flex; align-items: center; gap: var(--ah-s1); color: var(--ah-ink); text-underline-offset: 4px; text-decoration-thickness: var(--ah-bw); }
+.action { display: flex; justify-content: flex-end; margin-top: var(--ah-s4); }
+
+/* ===== Repayment meter: 40 cells in 4 groups of 10 (20 in 2 under 960px) ===== */
+.meter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ah-s2); }
+.group { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: var(--ah-s1); }
+.narrow { display: none; }
+.meter.twoCols,
+.ruler.twoCols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.cell {
+  position: relative;
+  height: 40px;
+  border: var(--ah-bw) dashed var(--ah-ink);
+  border-radius: var(--ah-r-cell);
+  transition: background-color var(--ah-step) var(--ah-ease), border-color var(--ah-step) var(--ah-ease);
+}
+.cellPending { border-style: solid; background: var(--ah-tex-dither); }
+.cellRepaid { border-style: solid; border-color: var(--ah-accent-edge); background: var(--ah-accent); cursor: default; }
+.cellBlocked { border-style: solid; background: var(--ah-tex-hatch), var(--ah-sunk); }
+
+/* The caret: the only pointer in the system, under the newest repaid cell. */
+.caret::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 5px solid var(--ah-ink);
+}
+
+/* Cell tooltip: the sale or sales that filled it. */
+.tip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + var(--ah-s2));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: var(--ah-s2) var(--ah-s3);
+  background: var(--ah-surface);
+  outline: var(--ah-bw) solid var(--ah-ink);
+  border-radius: var(--ah-r-control);
+  color: var(--ah-ink);
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  white-space: nowrap;
+}
+/* A transparent bridge so the pointer can travel from the cell to the tooltip's links. */
+.tip::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--ah-s3); }
+.tipStart { left: 0; transform: none; }
+.tipEnd { left: auto; right: 0; transform: none; }
+.cell:hover > .tip,
+.cell:focus-within > .tip { display: flex; flex-direction: column; gap: var(--ah-s1); }
+.tip a { display: inline-flex; align-items: center; gap: var(--ah-s1); color: var(--ah-ink); text-decoration: none; }
+.tip a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.ruler { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ah-s2); margin-top: var(--ah-s3); }
+.tick {
+  display: flex;
+  justify-content: space-between;
+  height: 16px;
+  border-left: var(--ah-bw) solid var(--ah-ink);
+}
+.tick > span { padding: 0 6px; }
+.tickLast { border-right: var(--ah-bw) solid var(--ah-ink); }
+
+/* ===== Offer barcode ===== */
+.barcode {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--ah-s4);
+  align-items: center;
+  margin-top: 20px;
+  padding-top: var(--ah-s4);
+  background: var(--ah-perf) top / 100% var(--ah-bw) no-repeat;
+}
+.bars { display: block; width: 100%; height: 28px; color: var(--ah-ink-2); }
+.caption {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  color: var(--ah-ink-2);
+  white-space: nowrap;
+  text-decoration: none;
+}
+a.caption:hover { color: var(--ah-ink); }
+
+@media (max-width: 959.98px) {
+  .wide { display: none; }
+  .narrow { display: block; }
+  .barcode { grid-template-columns: minmax(0, 1fr); }
+  .meterHead { flex-wrap: wrap; }
+  .route { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ah-s3) var(--ah-s4); }
+  .route .end { white-space: nowrap; }
+  .route .leg { flex: 1 0 100%; order: 3; }
+  .terms { gap: var(--ah-s6); }
+  .principalValue { font-size: var(--ah-size-num-m); line-height: var(--ah-lh-num-m); }
+}

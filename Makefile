@@ -42,6 +42,7 @@ test-fork: ## Tests against the real tUSD8 on a fork of Aevum (no funds needed).
 
 check: build test test-fork ## Everything CI runs
 	pnpm -r typecheck
+	pnpm --filter web test
 
 anvil: ## Empty local chain (31337) with Aevum's EVM rules
 	anvil --hardfork shanghai

@@ -1,0 +1,35 @@
+.chip {
+  display: inline-flex;
+  align-items: stretch;
+  height: 24px;
+  border: var(--ah-bw) solid var(--ah-ink);
+  border-radius: var(--ah-r-chip);
+  overflow: hidden;
+  font-family: var(--ah-font-mono);
+  font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ah-ink);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+.text { display: inline-flex; align-items: center; padding: 0 var(--ah-s2); }
+
+.owed { border-style: dashed; }
+
+/* Pending and blocked: the texture sits in a 12px swatch, never behind the words. */
+.swatch { width: 12px; flex: 0 0 auto; border-right: var(--ah-bw) solid var(--ah-ink); }
+.pending .swatch { background: var(--ah-tex-dither); }
+.blocked .swatch { background: var(--ah-tex-hatch), var(--ah-sunk); }
+.pending .text, .blocked .text { background: var(--ah-surface); }
+
+/* Repaid: money that came back through a sale. */
+.repaid {
+  background: var(--ah-accent);
+  border-color: var(--ah-accent-edge);
+  color: var(--ah-on-accent);
+}
