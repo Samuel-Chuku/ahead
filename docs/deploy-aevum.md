@@ -68,6 +68,28 @@ treasury), then merchant-wash 0.3, lender later. It sends only what the deployer
 owed; set `DEPLOYER_ADDRESS` first (fish: `set -gx DEPLOYER_ADDRESS (cast wallet address --account ahead-deployer)`).
 Then `pnpm --filter agent demo:daily --network aevum --yes` once a day builds merchant-good's selling history.
 
+## 2b. Deposit the lender's funds into the pool
+
+An offer can only be accepted if the pool holds enough idle cash, so the lender's 2.5 tUSD8 has to be
+deposited. Do this once the full plan has funded the lender (`demo:fund --network aevum --yes` without
+`--plan lean`). The deposit goes from the wallet file, so the lender's key never goes on a command line.
+
+Dry run first (reads only):
+
+```bash
+pnpm --filter agent demo:deposit --network aevum
+```
+
+It shows the lender's balance, its pool shares, the pool's idle cash and the plan (approve, then deposit).
+Then **sends** (2 transactions from the lender wallet):
+
+```bash
+pnpm --filter agent demo:deposit --network aevum --yes
+```
+
+Expect `Done: +2.5 shares` and idle cash `0 -> 2.5 tUSD8`. The default amount is the lender's whole balance, so
+re-running sends nothing; `--amount 1.5` deposits less. It refuses if the pool is paused.
+
 ## 3. Deploy the contracts
 
 **Sends.** Deploys the pool, then the checkout, then `setCheckout` and `setAgent(AGENT_ADDRESS)`. The

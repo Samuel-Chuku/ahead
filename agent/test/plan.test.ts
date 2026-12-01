@@ -77,3 +77,15 @@ describe("Daily run label", () => {
     expect(await dailyLabel(isPaid, "2026-12-02")).toBe("good-2026-12-02-a");
   });
 });
+
+describe("Aevum write guard", () => {
+  it("every demo script needs --yes to send to Aevum testnet (44005); local chains and the fork need nothing", async () => {
+    const { writesAllowed, assertCanWrite } = await import("../src/demo/lib/common");
+    expect(writesAllowed(44005, false)).toBe(false);
+    expect(writesAllowed(44005, true)).toBe(true);
+    expect(writesAllowed(440050, false)).toBe(true);
+    expect(writesAllowed(31337, false)).toBe(true);
+    expect(() => assertCanWrite({ canWrite: false } as never, "demo:deposit")).toThrow("Re-run with --yes");
+    expect(() => assertCanWrite({ canWrite: true } as never, "demo:deposit")).not.toThrow();
+  });
+});

@@ -124,10 +124,15 @@ export async function connect(network: Network, opts: { yes?: boolean; tokenOnly
       if (!pool) throw missing();
       return pool;
     },
-    canWrite: actual !== AEVUM_CHAIN_ID || opts.yes === true,
+    canWrite: writesAllowed(actual, opts.yes === true),
     account,
     address: (name) => getAddress(wallets.wallets[name]?.address ?? account(name).address),
   };
+}
+
+/** Whether a demo script may send transactions: anywhere but Aevum testnet (44005), and there only with --yes. */
+export function writesAllowed(chainId: number, yes: boolean): boolean {
+  return chainId !== AEVUM_CHAIN_ID || yes;
 }
 
 /** Throws unless writes are allowed. On Aevum testnet that needs an explicit --yes. */
