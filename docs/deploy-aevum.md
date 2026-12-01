@@ -63,6 +63,11 @@ pnpm --filter agent demo:fund --network aevum --yes
 
 Re-running only sends what is still missing.
 
+While the faucet only gives 1 tUSD8 a day, `--plan lean` starts the demo history first: buyers 0.15 tUSD8 each (via
+treasury), then merchant-wash 0.3, lender later. It sends only what the deployer holds and prints what is still
+owed; set `DEPLOYER_ADDRESS` first (fish: `set -gx DEPLOYER_ADDRESS (cast wallet address --account ahead-deployer)`).
+Then `pnpm --filter agent demo:daily --network aevum --yes` once a day builds merchant-good's selling history.
+
 ## 3. Deploy the contracts
 
 **Sends.** Deploys the pool, then the checkout, then `setCheckout` and `setAgent(AGENT_ADDRESS)`. The
@@ -176,6 +181,61 @@ docker compose exec agent node -e "const {DatabaseSync}=require('node:sqlite');c
 
 Expected: `"status":"ok"`, lag at most a few blocks, and `n: 3`. Re-running the same `--run` label makes no
 new payments.
+
+## 6b. Turn on offers (agent key and rationale model)
+
+Until the agent has its signing key, `/health` shows `"agent":"missing"` and every offer request is refused.
+These commands work in fish and bash. Add the key to the repo-root `.env` (git-ignored) straight from the wallet
+file, without printing it:
+
+```bash
+node -e 'const w=require(process.env.HOME+"/.ahead/demo-wallets.json").wallets;process.stdout.write("AGENT_PRIVATE_KEY="+w.agent.privateKey+"\n")' >> .env
+```
+
+Add the rationale model (benchmarked choice) and copy the NEAR AI key from `agent/.env`, again without printing it:
+
+```bash
+echo "NEARAI_MODEL=anthropic/claude-haiku-5-5" >> .env
+```
+
+```bash
+grep '^NEARAI_API_KEY=' agent/.env >> .env
+```
+
+```bash
+chmod 600 .env
+```
+
+Then restart the agent on the new image, and check that `/health` shows `"agent":"ok"`:
+
+```bash
+docker compose up -d --build --force-recreate
+```
+
+```bash
+curl -s localhost:8787/health
+```
+
+## 7. Refresh the agent (on 9 or 10 Dec)
+
+The agent can sign offers for 14 days after `setAgent`. The deploy on 30 Nov set it to expire around 14 Dec,
+which is during judging (12–14 Dec) and before Demo Day (15 Dec). On **9 or 10 Dec**, call `setAgent` again
+(**sends**, from the owner keystore). The new expiry is 14 days from that block, around 23–24 Dec.
+
+```bash
+cast send 0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA "setAgent(address)" 0xd3C0e8FC0f70531890Beb2E95A9Ef34fea85dd5E --account ahead-deployer --legacy --rpc-url https://rpc-test.qday.info
+```
+
+Check the new expiry (prints the date in UTC):
+
+```bash
+date -u -d @(cast call 0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA "agentExpiry()(uint64)" --rpc-url https://rpc-test.qday.info | cut -d' ' -f1)
+```
+
+(In bash, write `$(…)` instead of `(…)`.) Within 60 s the agent re-reads it, and `/health` goes from
+`"agent":"expiring"` (shown from the day before expiry) back to `"agent":"ok"`.
+
+`setAgent` also clears a revocation. If you have revoked the agent on purpose, do not run this step.
 
 ## If something goes wrong
 

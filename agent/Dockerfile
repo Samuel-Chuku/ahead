@@ -1,4 +1,4 @@
-# Ahead agent: indexer + HTTP API. Build from the repo root (it needs the pnpm workspace and packages/aevum):
+# Ahead agent: indexer, underwriter and HTTP API. Build from the repo root (it needs the pnpm workspace and packages/aevum):
 #   docker compose build agent
 FROM node:24-slim
 ENV NODE_ENV=production PNPM_HOME=/pnpm PATH=/pnpm:$PATH
@@ -18,7 +18,7 @@ COPY agent/tsconfig.json agent/
 WORKDIR /app/agent
 RUN mkdir -p /data && chown node:node /data
 USER node
-ENV DB_PATH=/data/ahead.sqlite PORT=8787
+ENV DB_PATH=/data/ahead.sqlite PORT=8787 ERRORS_LOG=/data/logs/errors.jsonl
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"

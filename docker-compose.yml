@@ -1,4 +1,4 @@
-# Ahead agent service (indexer + /health; offers come in Phase 3). Settings come from ./.env (git-ignored);
+# Ahead agent service: indexer, /health and the offer API. Settings come from ./.env (git-ignored);
 # see agent/.env.example for every variable. RPC_URL and CHAIN_ID are required: the agent exits at
 # startup, naming each missing value, without them. Against `make fork` on this machine, add the fork override:
 #   docker compose -f docker-compose.yml -f docker-compose.fork.yml up -d --build
@@ -17,6 +17,16 @@ services:
       DEPLOY_BLOCK: ${DEPLOY_BLOCK:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       TRANSFER_LOOKBACK_BLOCKS: ${TRANSFER_LOOKBACK_BLOCKS:-}
+      # Underwriter. Secrets come only from ./.env, which is git-ignored.
+      AGENT_PRIVATE_KEY: ${AGENT_PRIVATE_KEY:-}
+      NEARAI_API_KEY: ${NEARAI_API_KEY:-}
+      NEARAI_MODEL: ${NEARAI_MODEL:-}
+      NEARAI_BASE_URL: ${NEARAI_BASE_URL:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      TRUSTED_IP_HEADER: ${TRUSTED_IP_HEADER:-}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      # On the volume, next to the index and the decision log.
+      ERRORS_LOG: /data/logs/errors.jsonl
     volumes:
       - ahead-data:/data
     ports:
