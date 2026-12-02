@@ -19,8 +19,8 @@ export interface AppDeps {
   /** The offer routes are mounted only when an underwriter is given. */
   underwriter?: Pick<Underwriter, "requestOffer" | "currentOffer" | "decisions" | "preview">;
   verifier?: RequestVerifier;
-  /** The read-only merchant routes (sales, advance, days) are mounted only when a ledger is given. */
-  ledger?: Pick<Ledger, "sales" | "advance" | "days">;
+  /** The read-only routes (a merchant's sales, advance and days; the pool's ledger) are mounted only when a ledger is given. */
+  ledger?: Pick<Ledger, "sales" | "advance" | "days" | "pool">;
   /** Browser origins allowed to call the API (the web app). Requests from any other Origin get 403. */
   corsOrigins?: string[];
   /** Header carrying the real client IP behind a proxy (e.g. cf-connecting-ip). */
@@ -81,20 +81,24 @@ export function createApp(deps: AppDeps | Pick<Indexer, "health">): Hono {
     const limit = z.coerce.number().int().min(1).max(SALES_LIMIT_MAX).default(50);
     const days = z.coerce.number().int().min(1).max(DAYS_MAX).default(35);
 
-    /** Validates the address, applies the rate limit and reads the as-of block, or answers with the error. */
-    const read = async (c: Context, run: (merchant: string, asOf: number) => Promise<Record<string, unknown> | Response>) => {
-      const m = address.safeParse(c.req.param("address"));
-      if (!m.success) return json(c, { error: "invalid_address" }, 400);
+    /** Applies the rate limit and reads the as-of block, or answers with the error. */
+    const readIndex = async (c: Context, run: (asOf: number) => Promise<Record<string, unknown> | Response>) => {
       if (!readsPerIp.take(clientIp(c))) return json(c, { error: "rate_limited" }, 429);
       const asOf = asOfBlock();
       if (asOf === null) return json(c, { error: "index_starting" }, 503);
       try {
-        const body = await run(m.data, asOf);
+        const body = await run(asOf);
         return body instanceof Response ? body : json(c, { asOfBlock: asOf, ...body });
       } catch (err) {
         d.log?.error({ err: (err as Error).message }, "read failed");
         return json(c, { error: "internal_error" }, 500);
       }
+    };
+    /** The same, for a route under /merchants/:address: the address is checked first. */
+    const read = (c: Context, run: (merchant: string, asOf: number) => Promise<Record<string, unknown> | Response>) => {
+      const m = address.safeParse(c.req.param("address"));
+      if (!m.success) return json(c, { error: "invalid_address" }, 400);
+      return readIndex(c, (asOf) => run(m.data, asOf));
     };
 
     app.get("/merchants/:address/sales", (c) =>
@@ -115,6 +119,14 @@ export function createApp(deps: AppDeps | Pick<Indexer, "health">): Hono {
         const n = days.safeParse(c.req.query("days") ?? undefined);
         if (!n.success) return json(c, { error: "invalid_days" }, 400);
         return ledger.days(merchant, asOf, n.data);
+      }),
+    );
+
+    app.get("/pool", (c) =>
+      readIndex(c, async (asOf) => {
+        const l = limit.safeParse(c.req.query("limit") ?? undefined);
+        if (!l.success) return json(c, { error: "invalid_limit" }, 400);
+        return { ...(await ledger.pool(asOf, l.data)) };
       }),
     );
   }

@@ -152,6 +152,22 @@ export interface DecisionsBody {
   decisions: Decision[];
 }
 
+export interface PoolRow extends TxPoint {
+  kind: "deposit" | "withdraw" | "advance" | "repaid";
+  amount: string;
+  /** The lender (deposit, withdraw) or the merchant (advance, repaid). */
+  account: string;
+  advanceId: string | null;
+  principalPart: string | null;
+  feePart: string | null;
+}
+export interface PoolBody {
+  asOfBlock: number;
+  totals: { deposited: string; withdrawn: string; advanced: string; repaid: string; principalRepaid: string; feeIncome: string };
+  /** Newest first. */
+  rows: PoolRow[];
+}
+
 /** An error the agent returned, with its code (`rate_limited`, `index_stale`, …) and HTTP status. */
 export class AgentError extends Error {
   constructor(
@@ -181,6 +197,7 @@ export const agent = {
   advance: (m: string) => call<AdvanceBody>(`/merchants/${m}/advance`),
   days: (m: string, days = 35) => call<DaysBody>(`/merchants/${m}/days?days=${days}`),
   features: (m: string) => call<FeaturesBody>(`/merchants/${m}/features`),
+  pool: (limit = 50) => call<PoolBody>(`/pool?limit=${limit}`),
   decisions: (limit = 100) => call<DecisionsBody>(`/decisions?limit=${limit}`),
   /** The merchant's open offer, or null when there is none. */
   currentOffer: async (m: string) => {

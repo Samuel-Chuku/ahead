@@ -182,3 +182,65 @@ describe("Ledger routes", () => {
     expect(await s.get(`/merchants/${M}/days`)).toMatchObject({ status: 429, body: { error: "rate_limited" } });
   });
 });
+
+type PoolBody = {
+  asOfBlock: number;
+  totals: Record<string, string>;
+  rows: { kind: string; amount: string; account: string; advanceId: string | null; principalPart: string | null; feePart: string | null; txHash: string }[];
+};
+
+describe("GET /pool", () => {
+  const L = addr(0x1e1);
+  const accept = (c: FakeChain, block: bigint, advanceId: bigint, merchant: `0x${string}`, principal: bigint, fee: bigint) =>
+    c.poolEvent(block, "OfferAccepted", {
+      advanceId, merchant, principal, fee, holdbackBps: 1000, termEnd: BigInt(c.time(block) + 60 * DAY), offerHash: keccak256(numberToHex(Number(advanceId), { size: 32 })),
+    });
+
+  it("lists the pool's ledger newest first and splits each repayment into principal and fee as the pool does", async () => {
+    const c = chain();
+    c.poolEvent(at(30), "Deposit", { lender: L, assets: 2_000_000n, shares: 2_000_000n });
+    accept(c, at(31), 1n, M, 1_000_000n, 60_000n);
+    // Pro rata, rounded down: 8,000 × 1,000,000 / 1,060,000 = 7,547 principal, 453 fee.
+    c.repayingSale(at(32), M, P[0]!, 80_000n, 8_000n, 1n, 1_052_000n);
+    // 50,000 × 1,000,000 / 1,060,000 = 47,169 principal, 2,831 fee.
+    c.repayingSale(at(33), M, P[1]!, 500_000n, 50_000n, 1n, 1_002_000n);
+    // The closing payment returns the rest of the principal: 1,000,000 − 7,547 − 47,169 = 945,284; fee 56,716.
+    c.repayingSale(at(34), M, P[2]!, 10_020_000n, 1_002_000n, 1n, 0n);
+    c.poolEvent(at(35), "Withdraw", { lender: L, shares: 500_000n, assets: 503_000n });
+    const s = await served(c);
+
+    const r = await s.get<PoolBody>(`/pool`);
+    expect(r.status).toBe(200);
+    expect(r.body.asOfBlock).toBe(Number(at(40)));
+    expect(r.body.totals).toEqual({
+      deposited: "2000000", withdrawn: "503000", advanced: "1000000",
+      repaid: "1060000", principalRepaid: "1000000", feeIncome: "60000", // a closed advance returns exactly principal + fee
+    });
+    expect(r.body.rows.map((x) => [x.kind, x.amount, x.principalPart, x.feePart])).toEqual([
+      ["withdraw", "503000", null, null],
+      ["repaid", "1002000", "945284", "56716"],
+      ["repaid", "50000", "47169", "2831"],
+      ["repaid", "8000", "7547", "453"],
+      ["advance", "1000000", null, null],
+      ["deposit", "2000000", null, null],
+    ]);
+    expect(r.body.rows[1]).toMatchObject({ account: M.toLowerCase(), advanceId: "1" });
+    expect(r.body.rows[5]).toMatchObject({ account: L.toLowerCase() });
+
+    // limit trims the rows, never the totals; it is capped at 100.
+    const two = await s.get<PoolBody>(`/pool?limit=2`);
+    expect(two.body.rows.map((x) => x.kind)).toEqual(["withdraw", "repaid"]);
+    expect(two.body.totals.feeIncome).toBe("60000");
+    expect(await s.get(`/pool?limit=101`)).toMatchObject({ status: 400, body: { error: "invalid_limit" } });
+  });
+
+  it("is empty for a fresh pool and answers 503 while the index starts", async () => {
+    const r = await (await served(chain())).get<PoolBody>(`/pool`);
+    expect(r.body).toEqual({
+      asOfBlock: Number(at(40)),
+      totals: { deposited: "0", withdrawn: "0", advanced: "0", repaid: "0", principalRepaid: "0", feeIncome: "0" },
+      rows: [],
+    });
+    expect(await (await served(chain(), { sync: false })).get(`/pool`)).toMatchObject({ status: 503, body: { error: "index_starting" } });
+  });
+});

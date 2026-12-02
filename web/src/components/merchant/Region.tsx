@@ -43,9 +43,9 @@ export function Loading({ heights }: { heights: number[] }) {
 }
 
 /** Error inside the region that failed: a hatch swatch, what happened, what to do, and retry if it can. */
-export function RegionError({ error, onRetry, asOfBlock }: { error: unknown; onRetry?: () => void; asOfBlock?: number }) {
+export function RegionError({ error, onRetry, asOfBlock, what: given }: { error: unknown; onRetry?: () => void; asOfBlock?: number; what?: string }) {
   const code = error instanceof AgentError ? error.code : "unreachable";
-  const what = code === "unreachable" ? "Can't reach the Ahead agent right now." : errorCopy(code);
+  const what = given ?? (code === "unreachable" ? "Can't reach the Ahead agent right now." : errorCopy(code));
   return (
     <div className={s.error} role="alert">
       <span className={s.hatch} aria-hidden="true" />

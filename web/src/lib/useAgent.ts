@@ -31,3 +31,5 @@ export const useCurrentOffer = (m: string | null) =>
   useQuery({ queryKey: ["agent", "offer", key(m)], queryFn: () => agent.currentOffer(m!), enabled: Boolean(m), ...POLL, refetchInterval: 30_000 });
 
 export const useDecisions = () => useQuery({ queryKey: ["agent", "decisions"], queryFn: () => agent.decisions(100), ...POLL, refetchInterval: 15_000 });
+
+export const usePoolLedger = () => useQuery({ queryKey: ["agent", "pool"], queryFn: () => agent.pool(50), ...POLL });

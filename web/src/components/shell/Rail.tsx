@@ -13,7 +13,7 @@ import { ThemeSwitch } from "./ThemeSwitch";
 const NAV = [
   { href: "/shop", label: "Shop", ready: true },
   { href: "/sell", label: "Sell", ready: true },
-  { href: "/lend", label: "Lend", ready: false },
+  { href: "/lend", label: "Lend", ready: true },
   { href: "/agent", label: "Agent", ready: true },
 ] as const;
 

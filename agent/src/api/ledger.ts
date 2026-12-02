@@ -67,6 +67,36 @@ export interface DayCount {
   volume: string;
 }
 
+export type PoolRowKind = "deposit" | "withdraw" | "advance" | "repaid";
+
+/** One line of the pool's own ledger: money in from a lender, out to a lender or a merchant, or back through a sale. */
+export interface PoolRow extends TxRef {
+  kind: PoolRowKind;
+  /** Raw 6-decimal units: assets deposited or withdrawn, principal paid out, or the amount repaid. */
+  amount: string;
+  /** The lender (deposit, withdraw) or the merchant (advance, repaid). */
+  account: string;
+  advanceId: string | null;
+  /** For a repayment: the part that returned principal and the part that is the pool's fee income. */
+  principalPart: string | null;
+  feePart: string | null;
+}
+
+export interface PoolActivity {
+  totals: {
+    deposited: string;
+    withdrawn: string;
+    advanced: string;
+    /** Everything that came back through sales. */
+    repaid: string;
+    /** Of `repaid`, the principal returned and the fee the pool earned (split exactly as the pool splits it). */
+    principalRepaid: string;
+    feeIncome: string;
+  };
+  /** Newest first. */
+  rows: PoolRow[];
+}
+
 interface EventRow {
   event: string;
   tx_hash: string;
@@ -202,6 +232,60 @@ export class Ledger {
       out.push({ date: new Date(d * DAY * 1000).toISOString().slice(0, 10), ...(byDay.get(d) ?? { sales: 0, volume: "0" }) });
     }
     return { asOfTime, days: out };
+  }
+
+  /**
+   * The pool's ledger up to `asOfBlock`: totals over its whole history and the newest `limit` rows. A repayment
+   * is split into principal and fee the way AheadPool._repay does it: pro rata (rounded down) until the
+   * payment that closes the advance, which returns whatever principal is left.
+   */
+  async pool(asOfBlock: number, limit: number): Promise<PoolActivity> {
+    const events = await this.store.query<EventRow>(
+      `SELECT event, tx_hash, log_index, block_number, block_time, args_json, NULL AS order_id
+         FROM ahead_events
+        WHERE contract = 'pool' AND event IN ('Deposit', 'Withdraw', 'OfferAccepted', 'Repaid') AND block_number <= ?
+        ORDER BY block_number, log_index`,
+      [asOfBlock],
+    );
+    const advances = new Map<string, { merchant: string; principal: bigint; owed: bigint; principalRepaid: bigint }>();
+    const t = { deposited: 0n, withdrawn: 0n, advanced: 0n, repaid: 0n, principalRepaid: 0n, feeIncome: 0n };
+    const rows: PoolRow[] = [];
+    for (const e of events) {
+      const a = JSON.parse(e.args_json) as Record<string, string>;
+      const base = { ...ref(e), advanceId: null, principalPart: null, feePart: null };
+      if (e.event === "Deposit") {
+        t.deposited += BigInt(a.assets!);
+        rows.push({ ...base, kind: "deposit", amount: a.assets!, account: a.lender! });
+      } else if (e.event === "Withdraw") {
+        t.withdrawn += BigInt(a.assets!);
+        rows.push({ ...base, kind: "withdraw", amount: a.assets!, account: a.lender! });
+      } else if (e.event === "OfferAccepted") {
+        const principal = BigInt(a.principal!);
+        advances.set(String(a.advanceId), { merchant: a.merchant!, principal, owed: principal + BigInt(a.fee!), principalRepaid: 0n });
+        t.advanced += principal;
+        rows.push({ ...base, kind: "advance", amount: a.principal!, account: a.merchant!, advanceId: String(a.advanceId) });
+      } else {
+        const adv = advances.get(String(a.advanceId));
+        if (!adv) continue; // can't happen on chain: Repaid always follows its OfferAccepted
+        const amount = BigInt(a.amount!);
+        const principalPart = BigInt(a.remaining!) === 0n ? adv.principal - adv.principalRepaid : (amount * adv.principal) / adv.owed;
+        adv.principalRepaid += principalPart;
+        t.repaid += amount;
+        t.principalRepaid += principalPart;
+        t.feeIncome += amount - principalPart;
+        rows.push({
+          ...base,
+          kind: "repaid",
+          amount: a.amount!,
+          account: adv.merchant,
+          advanceId: String(a.advanceId),
+          principalPart: principalPart.toString(),
+          feePart: (amount - principalPart).toString(),
+        });
+      }
+    }
+    const totals = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.toString()])) as PoolActivity["totals"];
+    return { totals, rows: rows.reverse().slice(0, limit) };
   }
 
   /** Block time with a one-entry cache: polling asks for the same block until the indexer moves. */
