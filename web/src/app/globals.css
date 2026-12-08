@@ -159,12 +159,12 @@ body::after {
   background: var(--ah-line);
 }
 body::before {
-  opacity: 0.35;
+  opacity: 0.22;
   -webkit-mask: linear-gradient(#000 0 1.5px, transparent 1.5px) 0 0 / 100% 32px;
           mask: linear-gradient(#000 0 1.5px, transparent 1.5px) 0 0 / 100% 32px;
 }
 body::after {
-  opacity: 0.7;
+  opacity: 0.4;
   --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath d='M48 42v12M42 48h12' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E");
   -webkit-mask: var(--mark) 0 -16px / 96px 96px;
           mask: var(--mark) 0 -16px / 96px 96px;

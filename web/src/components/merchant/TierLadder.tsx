@@ -23,10 +23,14 @@ export function TierLadder({ merchant, index }: { merchant: string; index: strin
     const note = nextStep(tiers, f, tier);
     body = (
       <>
+        <p className={s.ladderHave}>
+          This shop: <strong>{f.count30}</strong> {f.count30 === 1 ? "sale" : "sales"} on <strong>{f.activeDays30}</strong>{" "}
+          {f.activeDays30 === 1 ? "day" : "days"} in the last 30
+        </p>
         <div className={s.rungs}>
           {rungs.map((r) => {
-            const line = (met: boolean, have: number, need: number, unit: string) => {
-              const text = r.reached ? `${have} ${unit} · ${need}+` : met ? `${need}+ ${unit}` : `${have} ${unit} · ${need}+`;
+            const line = (met: boolean, need: number, unit: string) => {
+              const text = `${need}+ ${unit}`;
               return (
                 <span className={`${s.req} ${met ? "" : s.reqUnmet}`}>
                   <span className={met ? "ah-glyph" : undefined}>{met ? "✓" : "·"}</span> {text}
@@ -37,8 +41,8 @@ export function TierLadder({ merchant, index }: { merchant: string; index: strin
               <div key={r.tier} data-tier={r.tier} className={`${s.rung} ${r.reached ? s.rungYou : ""}`}>
                 <span className={`${s.letter} ah-display`}>{r.tier}</span>
                 <span className={s.reqs}>
-                  {line(r.salesMet, f.count30, r.row.minSales, "sales")}
-                  {line(r.daysMet, f.activeDays30, r.row.minDays, "days")}
+                  {line(r.salesMet, r.row.minSales, "sales")}
+                  {line(r.daysMet, r.row.minDays, "days")}
                 </span>
                 <span className={s.rungTerms}>
                   {r.reached && <span className={s.youTag}>You</span>}

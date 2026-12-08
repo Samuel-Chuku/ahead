@@ -9,14 +9,9 @@
 .headText { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
 .title { font-size: var(--ah-size-h1); line-height: var(--ah-lh-h1); }
 .lede { max-width: 720px; color: var(--ah-ink-2); }
-/* Two decisions a row where there's room (each card at least 480px), one below that. */
-.list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
-  gap: var(--ah-s4);
-  align-items: stretch;
-}
-.list > :only-child:not(.card) { grid-column: 1 / -1; }
+.list { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ah-s3); }
+.list > * { align-self: stretch; }
+.list > button { align-self: flex-start; }
 
 /* ----- Filter: counted tabs, as in the merchant ledger ----- */
 .filterRow { display: flex; align-items: center; justify-content: space-between; gap: var(--ah-s4); flex-wrap: wrap; }
@@ -52,8 +47,6 @@
   background: color-mix(in srgb, var(--mark) 14%, var(--ah-surface));
 }
 .card .decline { background: color-mix(in srgb, var(--mark) 8%, var(--ah-sunk)); }
-/* The decision a merchant page just linked to: outlined in its ink. */
-.cardTarget { outline: var(--ah-bw) solid var(--mark); outline-offset: var(--ah-s1); }
 .who { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
 .whoLine { display: flex; align-items: baseline; gap: var(--ah-s2); flex-wrap: wrap; }
 .name { font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink); text-decoration: none; }
@@ -142,3 +135,24 @@ a.name:hover { text-decoration: underline; text-underline-offset: 4px; text-deco
   text-decoration: none;
 }
 a.blockLink:hover { color: var(--ah-ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: var(--ah-bw); }
+
+/* ----- A decision's own page: the card beside the shop, what's next, and its other requests ----- */
+.backLink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-small);
+  line-height: var(--ah-lh-small);
+  color: var(--ah-ink);
+  text-decoration: none;
+}
+.backLink:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: var(--ah-bw); }
+.detail { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--ah-s6); align-items: start; }
+.side { display: flex; flex-direction: column; gap: var(--ah-s6); min-width: 0; }
+.sideBody { display: flex; flex-direction: column; gap: var(--ah-s1); }
+.sideShop { font-weight: var(--ah-weight-head); font-size: var(--ah-size-h3); line-height: var(--ah-lh-h3); color: var(--ah-ink); text-decoration: none; }
+.sideShop:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: var(--ah-bw); }
+.sideText { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); }
+@media (max-width: 959.98px) { .detail { grid-template-columns: minmax(0, 1fr); } }

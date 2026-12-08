@@ -30,7 +30,7 @@
 .stamps { display: flex; gap: var(--ah-s2); flex-wrap: wrap; }
 /* Chips are ink on paper: on the slab they keep a paper ground so they stay readable. */
 .stamps > span { background: var(--ah-surface); }
-.big { font-size: var(--ah-size-num-m); line-height: var(--ah-lh-num-m); font-variant-numeric: tabular-nums; }
+.big { font-size: var(--ah-size-h1); line-height: var(--ah-lh-h1); font-variant-numeric: tabular-nums; }
 .bigUnit { margin-left: var(--ah-s2); font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-small); }
 .teach { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); }
 

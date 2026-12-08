@@ -277,10 +277,11 @@
   .cols { display: flex; flex-direction: column; align-items: stretch; }
   .col { display: contents; }
   .orderTicket { order: 1; }
-  .orderTier { order: 2; }
-  .orderDays { order: 3; }
-  .orderLedger { order: 5; }
-  .orderSim { order: 4; }
+  .orderRequests { order: 2; }
+  .orderTier { order: 3; }
+  .orderDays { order: 4; }
+  .orderSim { order: 5; }
+  .orderLedger { order: 6; }
   .row {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "time amount" "desc back";
@@ -307,3 +308,7 @@
 /* /sell before a wallet connects: the connect panel and the simulator side by side, stacked under 960px. */
 .sellGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ah-s6); align-items: start; }
 @media (max-width: 959.98px) { .sellGrid { grid-template-columns: minmax(0, 1fr); } }
+
+/* The shop's own counts, once, above the rungs (each rung then shows only what it needs). */
+.ladderHave { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); margin-bottom: var(--ah-s3); }
+.ladderHave strong { color: var(--ah-ink); font-variant-numeric: tabular-nums; }

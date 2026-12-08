@@ -9,7 +9,9 @@ import { errorCopy } from "@/lib/merchant";
 import { useDecisions, useHealth } from "@/lib/useAgent";
 import s from "./Agent.module.css";
 import { ControlsPanel } from "./ControlsPanel";
-import { DecisionCard, decisionAnchor } from "./DecisionCard";
+import { decisionHref, DecisionRow } from "./DecisionRow";
+import rows from "./DecisionRow.module.css";
+import { useRouter } from "next/navigation";
 
 type Filter = "all" | "offer" | "decline";
 
@@ -31,7 +33,16 @@ export function AgentLogView({
   controls?: ReactNode;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
-  const target = useHashTarget(decisions);
+  useLegacyHash();
+  const [openIds, setOpenIds] = useState<Set<number>>(new Set());
+  const [shownCount, setShownCount] = useState(PAGE);
+  const toggle = (id: number) =>
+    setOpenIds((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const shown = (decisions ?? []).filter((d) => filter === "all" || d.decision === filter);
   const offers = (decisions ?? []).filter((d) => d.decision === "offer").length;
   const declines = (decisions ?? []).length - offers;
@@ -51,7 +62,21 @@ export function AgentLogView({
         <Empty>{filter === "offer" ? "No offers in the latest decisions." : "No declines in the latest decisions."}</Empty>
       </Panel>
     );
-  else body = shown.map((d) => <DecisionCard key={d.id} d={d} highlight={target === decisionAnchor(d.id)} />);
+  else
+    body = (
+      <>
+        <ul className={rows.list}>
+          {shown.slice(0, shownCount).map((d) => (
+            <DecisionRow key={d.id} d={d} open={openIds.has(d.id)} onToggle={() => toggle(d.id)} />
+          ))}
+        </ul>
+        {shown.length > shownCount && (
+          <Button kind="outline" size="small" onClick={() => setShownCount((n) => n + PAGE)}>
+            Show {Math.min(PAGE, shown.length - shownCount)} more
+          </Button>
+        )}
+      </>
+    );
 
   return (
     <main className={s.page}>
@@ -98,25 +123,16 @@ export function AgentLogView({
   );
 }
 
-/**
- * The decision named in the URL (#decision-12), once the log has loaded: it scrolls into view and is outlined.
- * Merchant pages link here right after the agent decides.
- */
-function useHashTarget(decisions: Decision[] | undefined): string | null {
-  const [target, setTarget] = useState<string | null>(null);
+/** Rows shown at first, and per "Show more". */
+const PAGE = 20;
+
+/** Old links (/agent#decision-12) now go to the decision's own page. */
+function useLegacyHash() {
+  const router = useRouter();
   useEffect(() => {
-    const read = () => setTarget(window.location.hash.slice(1) || null);
-    read();
-    window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
-  }, []);
-  const loaded = Boolean(decisions?.length);
-  useEffect(() => {
-    if (!target || !loaded) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById(target)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  }, [target, loaded]);
-  return target;
+    const m = /^#decision-(\d+)$/.exec(window.location.hash);
+    if (m) router.replace(decisionHref(Number(m[1])));
+  }, [router]);
 }
 
 /** /agent: the live decision log, newest first, refreshed every 15 seconds while the tab is visible. */

@@ -6,7 +6,7 @@ import { DeclinedChip, TierChip } from "@/components/ahead/Chip";
 import type { OfferResult } from "@/lib/agent";
 import { back, bpsPercent, withUnit } from "@/lib/format";
 import { declineShort } from "@/lib/merchant";
-import { decisionAnchor } from "./DecisionCard";
+import { decisionHref } from "./DecisionRow";
 import s from "./DecisionStrip.module.css";
 
 /** What the agent does between receiving a request and answering, in the order it does it. */
@@ -61,7 +61,7 @@ export function DecisionResultStrip({ result }: { result: OfferResult }) {
             : `Main reason: ${declineShort(result.reasons[0] ?? "")}`}
         </span>
       </span>
-      <Link className={s.link} href={`/agent#${decisionAnchor(result.decisionId)}`}>
+      <Link className={s.link} href={decisionHref(result.decisionId)}>
         See the decision <span className="ah-glyph">→</span>
       </Link>
     </div>

@@ -9,6 +9,7 @@ import { ActiveDays } from "./ActiveDays";
 import { HealthBadge } from "./HealthBadge";
 import { LedgerPanel } from "./LedgerPanel";
 import { RepaySimulator } from "./RepaySimulator";
+import { RequestsPanel } from "./RequestsPanel";
 import s from "./Merchant.module.css";
 import { TicketRegion } from "./TicketRegion";
 import { TierLadder } from "./TierLadder";
@@ -45,19 +46,22 @@ export function MerchantView({ merchant, banner }: { merchant: string; /** Full 
           <div className={s.orderTicket}>
             <TicketRegion merchant={merchant} isOwner={isOwner} index="01" />
           </div>
+          <div className={s.orderRequests}>
+            <RequestsPanel merchant={merchant} isOwner={isOwner} index="02" />
+          </div>
           <div className={s.orderLedger}>
-            <LedgerPanel merchant={merchant} index="04" />
+            <LedgerPanel merchant={merchant} index="03" />
           </div>
         </div>
         <div className={s.col}>
           <div className={s.orderTier}>
-            <TierLadder merchant={merchant} index="02" />
+            <TierLadder merchant={merchant} index="04" />
           </div>
           <div className={s.orderDays}>
-            <ActiveDays merchant={merchant} index="03" />
+            <ActiveDays merchant={merchant} index="05" />
           </div>
           <div className={s.orderSim}>
-            <RepaySimulator merchant={merchant} index="05" />
+            <RepaySimulator merchant={merchant} index="06" />
           </div>
         </div>
       </div>
