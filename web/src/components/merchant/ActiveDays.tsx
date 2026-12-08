@@ -11,7 +11,8 @@ const DAY = 86_400;
 
 /**
  * The last 30 UTC days as a week calendar, Monday first. A day with a sale of at least 0.01 tUSD8 is filled
- * in ink (activity is ink, never lime); a day without is dashed; days after today complete the last row.
+ * in the ink of the tier the shop reaches (plain ink before it reaches one; never lime); a day without is dashed;
+ * days after today complete the last row.
  */
 export function ActiveDays({ merchant, index }: { merchant: string; index: string }) {
   const q = useDays(merchant);
@@ -36,7 +37,7 @@ export function ActiveDays({ merchant, index }: { merchant: string; index: strin
             <span key={i}>{w}</span>
           ))}
         </div>
-        <div className={s.grid}>
+        <div className={s.grid} data-tier={f.data?.tier ?? undefined}>
           {Array.from({ length: lead }, (_, i) => (
             <span key={`lead${i}`} />
           ))}

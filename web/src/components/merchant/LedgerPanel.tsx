@@ -1,6 +1,9 @@
 "use client";
 
+import { useState } from "react";
+import { Button } from "@/components/ahead/Button";
 import { Chip } from "@/components/ahead/Chip";
+import { ChevronGlyph } from "@/components/ahead/glyphs";
 import { TxRef } from "@/components/ahead/TxRef";
 import type { Advance, Sale } from "@/lib/agent";
 import { back, clock, shortOrder, weekdayDayMonth } from "@/lib/format";
@@ -44,55 +47,157 @@ const fromAdvance = (a: Advance): Row => ({
 
 const day = (t: number) => Math.floor(t / 86_400);
 
+/** Rows shown in an open day before "Show all". */
+const DAY_ROWS = 6;
+
+type Filter = "all" | "back";
+
+interface Group {
+  day: number;
+  rows: Row[];
+  sales: number;
+  volume: bigint;
+  holdback: bigint;
+}
+
+/** Rows (newest first) into UTC days, each with its sale count, sales volume and holdback total. */
+function groupByDay(rows: Row[]): Group[] {
+  const out: Group[] = [];
+  for (const r of rows) {
+    let g = out[out.length - 1];
+    if (!g || g.day !== day(r.time)) out.push((g = { day: day(r.time), rows: [], sales: 0, volume: 0n, holdback: 0n }));
+    g.rows.push(r);
+    if (r.back?.kind !== "out") {
+      g.sales += 1;
+      g.volume += r.amount;
+    }
+    if (r.back?.kind === "holdback") g.holdback += r.back.amount;
+  }
+  return out;
+}
+
+function LedgerRow({ r }: { r: Row }) {
+  return (
+    <div className={s.row}>
+      <span className={s.time}>{clock(r.time)}</span>
+      <span className={s.desc}>
+        {r.desc}
+        <span className={s.mobileRef}>
+          <TxRef hash={r.txHash} compact />
+        </span>
+      </span>
+      <span className={s.amount}>{back(r.amount, "ledger")}</span>
+      <span className={s.back}>
+        {r.back?.kind === "holdback" ? (
+          <Chip variant="repaid">+{back(r.back.amount, "ledger")} back</Chip>
+        ) : r.back?.kind === "out" ? (
+          <span className="ah-label">Out</span>
+        ) : null}
+      </span>
+      <span className={s.link}>
+        <TxRef hash={r.txHash} compact />
+      </span>
+    </div>
+  );
+}
+
 /**
- * The merchant's ledger: every sale, newest first, with a date row above each UTC day. A sale with holdback
- * carries the lime `+0.0080 BACK` chip: money that came back through that sale, linked to its transaction.
+ * The merchant's ledger, newest first, folded by UTC day. Each day is a bar with its date, sale count, volume
+ * and (when an advance is open) the holdback that came back that day; the newest day starts open and a long day
+ * shows its first rows until asked for all. A filter narrows the rows to the sales that paid holdback. A sale
+ * with holdback carries the lime `+0.0080 BACK` chip: money that came back through that sale, linked to its
+ * transaction.
  */
 export function LedgerPanel({ merchant, index }: { merchant: string; index: string }) {
   const sales = useSales(merchant);
   const adv = useAdvance(merchant);
+  const [filter, setFilter] = useState<Filter>("all");
+  // Days the visitor toggled, against the default (newest open, the rest closed); and days expanded in full.
+  const [toggled, setToggled] = useState<Set<number>>(new Set());
+  const [full, setFull] = useState<Set<number>>(new Set());
+  const flip = (set: Set<number>, d: number) => {
+    const n = new Set(set);
+    if (n.has(d)) n.delete(d);
+    else n.add(d);
+    return n;
+  };
 
   let body;
+  let controls = null;
   if (sales.isPending) body = <Loading heights={[48, 48, 48]} />;
   else if (sales.isError && !sales.data) body = <RegionError error={sales.error} onRetry={() => sales.refetch()} />;
   else {
-    const rows = sales.data!.sales.map(fromSale);
+    const all = sales.data!.sales.map(fromSale);
     const a = adv.data?.advance;
     // The advance going out sits in the ledger in block order, if it falls within the page of sales shown.
-    const oldest = rows[rows.length - 1];
-    if (a && (!oldest || a.accepted.blockNumber >= oldest.block || !sales.data!.next)) rows.push(fromAdvance(a));
-    rows.sort((x, y) => y.block - x.block || y.logIndex - x.logIndex);
+    const oldest = all[all.length - 1];
+    if (a && (!oldest || a.accepted.blockNumber >= oldest.block || !sales.data!.next)) all.push(fromAdvance(a));
+    all.sort((x, y) => y.block - x.block || y.logIndex - x.logIndex);
+
+    const backCount = all.filter((r) => r.back?.kind === "holdback").length;
+    const rows = filter === "back" ? all.filter((r) => r.back?.kind === "holdback" || r.back?.kind === "out") : all;
+    const groups = groupByDay(rows);
+
+    if (all.length > 0)
+      controls = (
+        <div className={s.ledgerBar}>
+          <div className={s.segment} role="group" aria-label="Show">
+            {(
+              [
+                ["all", `All · ${all.length}`],
+                ["back", `Paid back · ${backCount}`],
+              ] as const
+            ).map(([f, label]) => (
+              <Button key={f} size="small" kind={filter === f ? "ticket" : "outline"} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+          <span className="ah-label">
+            {groups.length} {groups.length === 1 ? "day" : "days"}
+          </span>
+        </div>
+      );
 
     body =
-      rows.length === 0 ? (
+      all.length === 0 ? (
         <Empty>No sales yet. Every sale through the Ahead checkout builds the history an offer is sized from.</Empty>
+      ) : rows.length === 0 ? (
+        <Empty>No sale has paid anything back yet. Once an advance is accepted, each sale&apos;s holdback lands here.</Empty>
       ) : (
-        <div className={s.rows}>
-          {rows.map((r, i) => (
-            <div key={r.key}>
-              {(i === 0 || day(rows[i - 1]!.time) !== day(r.time)) && <div className={`${s.dateRow} ah-label`}>{weekdayDayMonth(r.time)}</div>}
-              <div className={s.row}>
-                <span className={s.time}>{clock(r.time)}</span>
-                <span className={s.desc}>
-                  {r.desc}
-                  <span className={s.mobileRef}>
-                    <TxRef hash={r.txHash} compact />
+        <div className={s.days}>
+          {groups.map((g, gi) => {
+            const open = (gi === 0) !== toggled.has(g.day);
+            const shown = full.has(g.day) ? g.rows : g.rows.slice(0, DAY_ROWS);
+            const id = `ledger-day-${g.day}`;
+            return (
+              <section key={g.day} className={s.dayGroup}>
+                <button type="button" className={s.dayBar} aria-expanded={open} aria-controls={id} onClick={() => setToggled((t) => flip(t, g.day))}>
+                  <span className={s.dayChevron} data-open={open}>
+                    <ChevronGlyph />
                   </span>
-                </span>
-                <span className={s.amount}>{back(r.amount, "ledger")}</span>
-                <span className={s.back}>
-                  {r.back?.kind === "holdback" ? (
-                    <Chip variant="repaid">+{back(r.back.amount, "ledger")} back</Chip>
-                  ) : r.back?.kind === "out" ? (
-                    <span className="ah-label">Out</span>
-                  ) : null}
-                </span>
-                <span className={s.link}>
-                  <TxRef hash={r.txHash} compact />
-                </span>
-              </div>
-            </div>
-          ))}
+                  <span className={s.dayDate}>{weekdayDayMonth(g.day * 86_400)}</span>
+                  <span className={`${s.dayMeta} ah-label`}>
+                    {g.sales} {g.sales === 1 ? "sale" : "sales"}
+                  </span>
+                  <span className={s.dayTotal}>{back(g.volume, "ledger")}</span>
+                  <span className={s.dayBack}>{g.holdback > 0n && <Chip variant="repaid">+{back(g.holdback, "ledger")} back</Chip>}</span>
+                </button>
+                {open && (
+                  <div id={id} className={s.rows}>
+                    {shown.map((r) => (
+                      <LedgerRow key={r.key} r={r} />
+                    ))}
+                    {g.rows.length > shown.length && (
+                      <button type="button" className={s.showAll} onClick={() => setFull((f) => flip(f, g.day))}>
+                        Show all {g.rows.length} on {weekdayDayMonth(g.day * 86_400)}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
           {sales.data!.next && <p className={`${s.more} ah-label`}>Showing the latest {sales.data!.sales.length} sales</p>}
         </div>
       );
@@ -100,6 +205,7 @@ export function LedgerPanel({ merchant, index }: { merchant: string; index: stri
 
   return (
     <Panel index={index} title="Ledger" right={<>Amounts in <span className="ah-case">tUSD8</span></>}>
+      {controls}
       {body}
     </Panel>
   );

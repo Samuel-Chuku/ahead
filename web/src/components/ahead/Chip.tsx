@@ -13,3 +13,12 @@ export function Chip({ variant = "resting", children }: { variant?: ChipVariant;
     </span>
   );
 }
+
+/** A tier, in its own ink: filled, with --ah-on-tier text. Not a ledger state, so never lime. */
+export function TierChip({ tier, children }: { tier: string; children?: ReactNode }) {
+  return (
+    <span className={`${s.chip} ${s.tier}`} data-tier={tier}>
+      <span className={s.text}>{children ?? `Tier ${tier}`}</span>
+    </span>
+  );
+}

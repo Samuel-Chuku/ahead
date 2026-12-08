@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import btn from "@/components/ahead/Button.module.css";
-import { Chip } from "@/components/ahead/Chip";
+import { Chip, TierChip } from "@/components/ahead/Chip";
 import { ExternalGlyph } from "@/components/ahead/glyphs";
 import { TxRef } from "@/components/ahead/TxRef";
 import { DecisionCard } from "@/components/agent/DecisionCard";
@@ -478,7 +478,7 @@ function Scorecard({ name, address, body }: { name: string; address: string | nu
           </Link>
           <span className="ah-mono">{shortAddress(address)}</span>
         </div>
-        {f && (verdict ? <Chip variant="blocked">Would decline</Chip> : <Chip>Offer · tier {body!.tier}</Chip>)}
+        {f && (verdict ? <Chip variant="blocked">Would decline</Chip> : <TierChip tier={body!.tier!}>Offer · tier {body!.tier}</TierChip>)}
       </header>
       {f ? (
         <>

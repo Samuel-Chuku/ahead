@@ -6,7 +6,7 @@ import {
 } from "@/lib/format";
 import { closedLabel, filledCells, paceLabel, projection, type TicketModel, type TicketState } from "@/lib/ticket";
 import { Button } from "./Button";
-import { Chip, type ChipVariant } from "./Chip";
+import { Chip, type ChipVariant, TierChip } from "./Chip";
 import { CopyButton } from "./CopyButton";
 import { OfferBarcode } from "./OfferBarcode";
 import { RepaymentMeter, type MeterMode } from "./RepaymentMeter";
@@ -154,7 +154,7 @@ export function AdvanceTicket({ model: m, onAccept, pendingHoldback, now: fixedN
 
         <div className={s.stamps}>
           <Chip variant={stampVariant}>{stampText}</Chip>
-          {m.tier && <Chip>Tier {m.tier}</Chip>}
+          {m.tier && <TierChip tier={m.tier} />}
           <span className={`ah-label ${s.stampsRight}`}>
             {isOffer
               ? m.expiresAt !== undefined && now !== null && (expired ? `Expired at ${clock(m.expiresAt).slice(0, 5)}` : `Expires in ${countdown(m.expiresAt - now)}`)

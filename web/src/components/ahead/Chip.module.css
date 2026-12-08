@@ -33,3 +33,10 @@
   border-color: var(--ah-accent-edge);
   color: var(--ah-on-accent);
 }
+
+/* A tier: filled in the tier's ink (set by data-tier). */
+.tier {
+  background: var(--tier, var(--ah-ink));
+  border-color: var(--tier, var(--ah-ink));
+  color: var(--ah-on-tier);
+}

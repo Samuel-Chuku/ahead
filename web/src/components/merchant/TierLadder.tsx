@@ -1,6 +1,5 @@
 "use client";
 
-import { Chip } from "@/components/ahead/Chip";
 import { blockNumber } from "@/lib/format";
 import { ladder, nextStep, rungTerms } from "@/lib/merchant";
 import { useFeatures } from "@/lib/useAgent";
@@ -8,8 +7,8 @@ import s from "./Merchant.module.css";
 import { Loading, Panel, RegionError } from "./Region";
 
 /**
- * The tier ladder: A at the top. The rung the merchant reaches has a surface fill, an ink outline and the
- * `YOU` chip. No lime: reaching a tier isn't money coming back.
+ * The tier ladder: A at the top, each rung tinted in its tier's ink. The rung the merchant reaches is filled
+ * solid in that ink with the `YOU` tag. No lime: reaching a tier isn't money coming back.
  */
 export function TierLadder({ merchant, index }: { merchant: string; index: string }) {
   const q = useFeatures(merchant);
@@ -35,14 +34,14 @@ export function TierLadder({ merchant, index }: { merchant: string; index: strin
               );
             };
             return (
-              <div key={r.tier} className={`${s.rung} ${r.reached ? s.rungYou : ""}`}>
+              <div key={r.tier} data-tier={r.tier} className={`${s.rung} ${r.reached ? s.rungYou : ""}`}>
                 <span className={`${s.letter} ah-display`}>{r.tier}</span>
                 <span className={s.reqs}>
                   {line(r.salesMet, f.count30, r.row.minSales, "sales")}
                   {line(r.daysMet, f.activeDays30, r.row.minDays, "days")}
                 </span>
                 <span className={s.rungTerms}>
-                  {r.reached && <Chip>You</Chip>}
+                  {r.reached && <span className={s.youTag}>You</span>}
                   {rungTerms(r.row)}
                 </span>
               </div>

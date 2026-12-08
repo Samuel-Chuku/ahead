@@ -44,6 +44,14 @@
   --ah-on-accent:    #17150F;                      /* text on lime, both modes               */
   --ah-accent-edge:  light-dark(#17150F, #C6F24E); /* outline on every lime fill             */
 
+  /* ---- colour: tier inks. One per tier, like the coloured inks of a ledger. They mark which tier a shop
+     reaches and nothing else: never money, never repayment (that is lime's alone). Text on a tier fill is
+     --ah-on-tier. */
+  --ah-tier-a:       light-dark(#2348A8, #8FB0F5); /* cobalt */
+  --ah-tier-b:       light-dark(#A4530F, #F2A65A); /* ochre  */
+  --ah-tier-c:       light-dark(#7B3A9B, #CDA2EA); /* plum   */
+  --ah-on-tier:      light-dark(#F6F2E9, #13120E);
+
   /* ---- type ----
    The fallback INSIDE var() is required: an undefined var() with no fallback makes the whole
    font-family invalid and the browser drops to Times. next/font defines --font-archivo and
@@ -132,6 +140,11 @@ body {
 /* ---- the ground: ledger paper. Ruled lines every 32px and a + register mark every 96px, in --ah-line
    (decorative, carries no meaning). Drawn as masks so the colour follows the theme. Fixed, so the paper stays
    put while the pages move over it. Panels sit on --ah-surface, so the ruling never runs behind their text. */
+/* Anything carrying data-tier picks up that tier's ink as --tier. */
+[data-tier="A"] { --tier: var(--ah-tier-a); }
+[data-tier="B"] { --tier: var(--ah-tier-b); }
+[data-tier="C"] { --tier: var(--ah-tier-c); }
+
 body::before,
 body::after {
   content: "";

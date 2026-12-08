@@ -121,9 +121,56 @@
 }
 
 /* ===== Ledger rows ===== */
-.rows { display: flex; flex-direction: column; }
+.rows { display: flex; flex-direction: column; padding: var(--ah-s1) 0 var(--ah-s2); }
+
+/* A date above a run of rows (the lend page's repayments). */
 .dateRow { padding: var(--ah-s4) 0 var(--ah-s1); }
 .dateRow:first-child { padding-top: 0; }
+
+/* Filter and day count above the days. */
+.ledgerBar { display: flex; align-items: center; justify-content: space-between; gap: var(--ah-s3); flex-wrap: wrap; margin-bottom: var(--ah-s4); }
+.segment { display: flex; gap: var(--ah-s2); flex-wrap: wrap; }
+
+/* One UTC day: a bar that folds its rows. */
+.days { display: flex; flex-direction: column; gap: var(--ah-s2); }
+.dayBar {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto 120px 136px;
+  gap: var(--ah-s4);
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--ah-s3);
+  border: 0;
+  border-radius: var(--ah-r-control);
+  background: var(--ah-sunk);
+  color: var(--ah-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dayBar:hover { outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); }
+.dayChevron { display: flex; transform: rotate(-90deg); transition: transform var(--ah-fast) var(--ah-ease); }
+.dayChevron[data-open="true"] { transform: none; }
+.dayDate { font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
+.dayMeta { color: var(--ah-ink-2); }
+.dayTotal { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); text-align: right; font-variant-numeric: tabular-nums; }
+.dayBack { display: flex; justify-content: flex-end; }
+.showAll {
+  align-self: flex-start;
+  margin: var(--ah-s2) var(--ah-s2) 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ah-ink);
+  font: inherit;
+  font-size: var(--ah-size-small);
+  line-height: var(--ah-lh-small);
+  font-weight: var(--ah-weight-strong);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
 .row {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr) 120px 136px 24px;
@@ -145,16 +192,31 @@
 /* ===== Tier ladder ===== */
 .rungs { display: flex; flex-direction: column; gap: var(--ah-s2); }
 .rung {
+  --tier-tint: color-mix(in srgb, var(--tier, var(--ah-ink)) 14%, var(--ah-surface));
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
   gap: var(--ah-s3);
   align-items: center;
   padding: var(--ah-s3) var(--ah-s4);
-  background: var(--ah-sunk);
+  background: var(--tier-tint);
   border-radius: var(--ah-r-inner);
 }
-.rungYou { background: var(--ah-surface); outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); }
-.letter { font-size: var(--ah-size-h1); line-height: var(--ah-lh-h1); }
+.letter { font-size: var(--ah-size-h1); line-height: var(--ah-lh-h1); color: var(--tier, var(--ah-ink)); }
+/* The rung reached: solid in the tier's ink, every line in --ah-on-tier. */
+.rungYou { background: var(--tier, var(--ah-ink)); color: var(--ah-on-tier); }
+.rungYou .letter,
+.rungYou .reqUnmet { color: var(--ah-on-tier); }
+.youTag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--ah-s2);
+  border: var(--ah-bw) solid var(--ah-on-tier);
+  border-radius: var(--ah-r-chip);
+  font-weight: var(--ah-weight-strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 .reqs { display: flex; flex-direction: column; min-width: 0; }
 .req {
   font-family: var(--ah-font-mono);
@@ -184,7 +246,7 @@
   font-size: var(--ah-size-label);
   font-variant-numeric: tabular-nums;
 }
-.dayActive { background: var(--ah-ink); color: var(--ah-ground); font-weight: var(--ah-weight-strong); }
+.dayActive { background: var(--tier, var(--ah-ink)); color: var(--ah-on-tier); font-weight: var(--ah-weight-strong); }
 .dayIdle { border: var(--ah-bw) dashed var(--ah-ink); color: var(--ah-ink-3); }
 .dayFuture { border: var(--ah-bw) solid var(--ah-line); color: var(--ah-line); }
 .dayToday { outline: var(--ah-bw) solid var(--ah-ink); outline-offset: 2px; }
@@ -230,6 +292,12 @@
   .back { grid-area: back; }
   .link { display: none; }
   .mobileRef { display: inline-flex; }
+  .dayBar { grid-template-columns: 16px minmax(0, 1fr) auto; grid-template-areas: "chev date total" "chev meta back"; row-gap: 0; padding: var(--ah-s2) var(--ah-s3); }
+  .dayChevron { grid-area: chev; }
+  .dayDate { grid-area: date; }
+  .dayMeta { grid-area: meta; }
+  .dayTotal { grid-area: total; }
+  .dayBack { grid-area: back; }
 }
 @media (min-width: 960px) {
   .mobileRef { display: none; }
