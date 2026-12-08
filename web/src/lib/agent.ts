@@ -89,6 +89,8 @@ export interface Features {
   activeDays30: number;
   payers30: number;
   volume30: string;
+  /** 30-day volume less wash trading; what offers are sized from. */
+  organic30?: string;
   washShareBps: number;
   topPayerShareBps: number;
   writtenOff: boolean;

@@ -7,6 +7,7 @@ import { merchantName } from "@/lib/merchant";
 import { ActiveDays } from "./ActiveDays";
 import { HealthBadge } from "./HealthBadge";
 import { LedgerPanel } from "./LedgerPanel";
+import { RepaySimulator } from "./RepaySimulator";
 import s from "./Merchant.module.css";
 import { TicketRegion } from "./TicketRegion";
 import { TierLadder } from "./TierLadder";
@@ -51,6 +52,9 @@ export function MerchantView({ merchant }: { merchant: string }) {
           </div>
           <div className={s.orderDays}>
             <ActiveDays merchant={merchant} index="03" />
+          </div>
+          <div className={s.orderSim}>
+            <RepaySimulator merchant={merchant} index="05" />
           </div>
         </div>
       </div>

@@ -279,7 +279,8 @@
   .orderTicket { order: 1; }
   .orderTier { order: 2; }
   .orderDays { order: 3; }
-  .orderLedger { order: 4; }
+  .orderLedger { order: 5; }
+  .orderSim { order: 4; }
   .row {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "time amount" "desc back";
@@ -302,3 +303,7 @@
 @media (min-width: 960px) {
   .mobileRef { display: none; }
 }
+
+/* /sell before a wallet connects: the connect panel and the simulator side by side, stacked under 960px. */
+.sellGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ah-s6); align-items: start; }
+@media (max-width: 959.98px) { .sellGrid { grid-template-columns: minmax(0, 1fr); } }
