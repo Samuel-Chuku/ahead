@@ -146,6 +146,18 @@ and the demo scripts read. The step-by-step deploy is in [`docs/deploy-aevum.md`
 
 ## How it works
 
+![Ahead architecture: the buyer, shop, lender and owner on the left; the web app and the agent service off chain; AheadCheckout and AheadPool on Aevum testnet; and the four flows: pay, ask, accept, repay](docs/architecture.svg)
+
+Four flows, numbered in the diagram:
+
+1. **Pay.** A buyer signs a tUSD8 payment; the web app's relayer submits it to AheadCheckout, so the buyer pays no gas.
+2. **Ask.** The shop signs an offer request; the agent scores its sales from the indexer and signs an offer, or declines.
+3. **Accept.** The shop sends the signed offer to AheadPool in one transaction; the pool checks it against its limits and pays the principal to the shop.
+4. **Repay.** While an advance is open, the checkout splits every sale: the shop's share goes to the shop, the holdback goes back to the pool (the lime arrow, the only lime in the diagram).
+
+<details>
+<summary>The same, as text</summary>
+
 ```
  Buyer ──signs EIP-3009──▶ Relayer ──payWithAuthorization──▶ AheadCheckout
                                                               │
@@ -162,6 +174,8 @@ and the demo scripts read. The step-by-step deploy is in [`docs/deploy-aevum.md`
  Lender ──deposit / withdraw──▶ AheadPool (shares)
  Owner  ──setAgent / revokeAgent / setLimits / pause / writeOff──▶ AheadPool
 ```
+
+</details>
 
 **AheadCheckout** ([`contracts/src/AheadCheckout.sol`](contracts/src/AheadCheckout.sol)) is a multi-merchant
 checkout. Buyers pay gasless: they sign an EIP-3009 authorization and a relayer submits it. The authorization's
