@@ -14,8 +14,8 @@ repayment happens at the moment of sale.
 The agent can never move money. It can only sign offers, and the pool contract enforces hard limits on what a
 signed offer may contain. A stolen agent key does bounded damage, and the owner shuts it off with one transaction.
 
-> **Status:** contracts and agent are live on Aevum testnet. The web app (shop, merchant, lend and agent pages)
-> is being built; until then, everything below works from the command line and the agent's HTTP API.
+> **Status:** contracts, agent and web app all run against Aevum testnet. Run the web app and the agent locally
+> (see [Run it locally](#run-it-locally)); everything also works from the command line and the agent's HTTP API.
 
 ---
 
@@ -23,6 +23,7 @@ signed offer may contain. A stolen agent key does bounded damage, and the owner 
 
 - [Live on Aevum testnet](#live-on-aevum-testnet)
 - [How it works](#how-it-works)
+- [Web app](#web-app)
 - [What the agent can and cannot do](#what-the-agent-can-and-cannot-do)
 - [How the underwriter decides](#how-the-underwriter-decides)
 - [Agent API](#agent-api)
@@ -46,6 +47,7 @@ signed offer may contain. A stolen agent key does bounded damage, and the owner 
 | **AheadCheckout** | [`0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037`](https://explorer-test.qday.info/address/0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037) (source verified) |
 | Offer-signing agent | [`0xd3C0e8FC0f70531890Beb2E95A9Ef34fea85dd5E`](https://explorer-test.qday.info/address/0xd3C0e8FC0f70531890Beb2E95A9Ef34fea85dd5E) |
 | Deploy block | `4531473` (30 Nov 2026) |
+| Agent permission | Expires 14 Dec 2026 17:09 UTC (`agentExpiry` `1797268198`); after that the owner calls `setAgent` again |
 
 The addresses also live in [`packages/aevum/src/addresses.ts`](packages/aevum/src/addresses.ts), which the agent
 and the demo scripts read. The step-by-step deploy is in [`docs/deploy-aevum.md`](docs/deploy-aevum.md).
@@ -109,6 +111,26 @@ None ──acceptOffer──▶ Active ──repaid == owed──▶ Repaid ─�
 - **Underwriter:** scores a merchant from the index, applies a fixed policy, signs an EIP-712 offer and logs the
   decision. An LLM writes the explanation and nothing else.
 - **HTTP API:** health, offer requests, the public decision log, and a merchant's scored features.
+
+---
+
+## Web app
+
+A Next.js app in [`web/`](web) with five pages, all reading live from the chain and the agent:
+
+| Page | Who it is for | What it shows |
+|---|---|---|
+| `/shop` | Buyer | A demo shop. The buyer signs one EIP-3009 authorization and the app's relayer (`/api/relay`) submits it, so the buyer pays no gas |
+| `/sell` | Merchant | The connected wallet's own merchant page, with **Request offer** and **Accept** |
+| `/merchants/<address>` | Anyone | Any shop's merchant page: the Advance Ticket (offer terms, or the open advance filling from real sales until Repaid), tier ladder, active days and the sales ledger. Read-only unless the connected wallet is that shop |
+| `/lend` | Lender | Pool cash, outstanding principal and share price; deposit and withdraw; the pool's ledger with every repayment split into principal and fee |
+| `/agent` | Anyone | The underwriter's public decision log: features, terms or decline reasons, the rationale, and the acceptance transaction |
+
+The home page shows the demo merchant's page. Every transaction links to the explorer on Aevum.
+
+The relayer pays gas from a dedicated test wallet (`RELAYER_PRIVATE_KEY`, server-side only). It only calls
+`payWithAuthorization` on Ahead's checkout for the shop's merchant at the basket's price, skips orders already
+paid, simulates before sending, and is rate-limited per IP, per payer and per day.
 
 ---
 
@@ -222,7 +244,7 @@ contracts/          Foundry: AheadCheckout, AheadPool, tests, deploy script
 agent/              Agent service (indexer, underwriter, API) and the demo scripts
   src/demo/         wallets, fund, register, sales, daily, recycle, wash-setup, deposit
 packages/aevum/     Chain config, ABIs and addresses shared by agent, web and examples
-web/                Next.js app and the gasless relayer (Ahead pages in progress)
+web/                Next.js app (shop, sell, merchant, lend, agent pages) and the gasless relayer
 examples/           TypeScript examples from the starter kit
 tools/              Shanghai opcode check, ABI export
 docs/               Aevum deploy runbook
@@ -283,6 +305,16 @@ curl -s localhost:8787/health
 
 On Aevum, plain `docker compose up -d --build` is enough. `AGENT_PORT` changes the host port if 8787 is taken.
 
+**The web app.** Copy [`web/.env.example`](web/.env.example) to `web/.env.local` and set the checkout address, the
+two demo merchants' addresses and a relayer key (a fresh test wallet with a little tQDAY). The app looks for the
+agent at `http://localhost:18787` unless `NEXT_PUBLIC_AGENT_URL` says otherwise, so either run the agent with
+`AGENT_PORT=18787` or point `NEXT_PUBLIC_AGENT_URL` at it. Add the app's origin to the agent's `CORS_ORIGINS`
+(for example `http://localhost:3000`), then:
+
+```bash
+pnpm --filter web dev
+```
+
 ---
 
 ## Tests
@@ -291,7 +323,8 @@ On Aevum, plain `docker compose up -d --build` is enough. `AGENT_PORT` changes t
 |---|---|---|
 | Contracts | `make test` | 108 tests: split conservation (fuzzed), nonce binding, order idempotency, access control, one test per `acceptOffer` check, cross-chain replay, every state transition, donation attack, reentrancy, pause, edge amounts, and invariants over random sequences of deposit, withdraw, accept, repay, prepay, donate and write-off |
 | Contracts on a fork of Aevum | `make test-fork` | Against the real tUSD8 and its EIP-3009 |
-| Agent, unit and local chain | `pnpm --filter agent test` | 118 tests: indexer (chunking, resume, reorg margin, breaker), features, policy, signing, rationale checks, API auth and limits, demo scripts on anvil |
+| Agent, unit and local chain | `pnpm --filter agent test` | 125 tests: indexer (chunking, resume, reorg margin, breaker), features, policy, signing, rationale checks, API auth and limits, demo scripts on anvil |
+| Web | `pnpm --filter web test` | 36 tests: amount formatting, the Advance Ticket and repayment meter, merchant and shop data, pool and share-price maths, explorer links |
 | Agent end to end on a fork | `pnpm --filter agent test:fork` | The real agent stack: 8 days of sales, a tier A offer for merchant-good, merchant-wash declined for wash trading, the offer accepted on-chain and repaid through sales, and the decision log, offers table and chain all agreeing |
 
 Every rule was checked by breaking it on purpose and confirming a test fails.
