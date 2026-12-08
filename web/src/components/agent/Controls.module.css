@@ -1,0 +1,102 @@
+/* What the agent may do: its permission, the contract's hard limits, and the owner's control history.
+   Three columns where there is room; the permission is the inverted slab, so it reads first. */
+.wrap { display: flex; flex-direction: column; gap: var(--ah-s3); }
+.heading { font-size: var(--ah-size-h3); line-height: var(--ah-lh-h3); font-weight: var(--ah-weight-head); }
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--ah-s4);
+  align-items: stretch;
+}
+
+.permission,
+.limits,
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-s3);
+  min-width: 0;
+  padding: var(--ah-s6);
+  border-radius: var(--ah-r-panel);
+}
+.limits,
+.history { background: var(--ah-surface); }
+
+/* The permission sits on the slab, like the pool's total on /lend. Chips keep their own paper inside. */
+.permission { background: var(--ah-slab); color: var(--ah-on-slab); }
+.permission :global(.ah-label),
+.permission .teach { color: var(--ah-on-slab-2); }
+
+.stamps { display: flex; gap: var(--ah-s2); flex-wrap: wrap; }
+/* Chips are ink on paper: on the slab they keep a paper ground so they stay readable. */
+.stamps > span { background: var(--ah-surface); }
+.big { font-size: var(--ah-size-num-m); line-height: var(--ah-lh-num-m); font-variant-numeric: tabular-nums; }
+.bigUnit { margin-left: var(--ah-s2); font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-small); }
+.teach { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); }
+
+.who { display: flex; gap: var(--ah-s6); flex-wrap: wrap; margin: auto 0 0; }
+.who > div { display: flex; flex-direction: column; gap: var(--ah-s1); }
+.who dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-small);
+  line-height: var(--ah-lh-small);
+}
+.who a { color: inherit; display: inline-flex; align-items: center; gap: var(--ah-s1); text-underline-offset: 4px; text-decoration-thickness: var(--ah-bw); }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ah-s3) var(--ah-s4);
+  margin: 0;
+  padding: var(--ah-s4);
+  background: var(--ah-sunk);
+  border-radius: var(--ah-r-inner);
+}
+.limit { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
+.limitValue {
+  margin: 0;
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-small);
+  line-height: var(--ah-lh-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.actions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s3);
+  padding: var(--ah-s2) 0;
+  background-image: var(--ah-perf);
+  background-size: 100% var(--ah-bw);
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+.action:last-child { background-image: none; }
+.actionText { display: flex; flex-direction: column; min-width: 0; }
+.actionLabel { font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
+.actionTime {
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  color: var(--ah-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1279.98px) {
+  .panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history { grid-column: 1 / -1; }
+}
+@media (max-width: 959.98px) {
+  .panel { grid-template-columns: minmax(0, 1fr); }
+  .permission, .limits, .history { padding: var(--ah-s4); }
+}

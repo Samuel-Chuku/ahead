@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ahead/Button";
 import { HealthBadge } from "@/components/merchant/HealthBadge";
 import { Empty, Loading, Panel, RegionError } from "@/components/merchant/Region";
@@ -8,6 +8,7 @@ import type { Decision } from "@/lib/agent";
 import { errorCopy } from "@/lib/merchant";
 import { useDecisions, useHealth } from "@/lib/useAgent";
 import s from "./Agent.module.css";
+import { ControlsPanel } from "./ControlsPanel";
 import { DecisionCard, decisionAnchor } from "./DecisionCard";
 
 type Filter = "all" | "offer" | "decline";
@@ -19,12 +20,15 @@ export function AgentLogView({
   error,
   onRetry,
   agentStatus,
+  controls,
 }: {
   decisions: Decision[] | undefined;
   loading?: boolean;
   error?: unknown;
   onRetry?: () => void;
   agentStatus?: string;
+  /** The live page's permissions panel; the preview leaves it out (it reads the chain). */
+  controls?: ReactNode;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const target = useHashTarget(decisions);
@@ -69,6 +73,8 @@ export function AgentLogView({
           <span>{errorCopy(`agent_${agentStatus}`)}</span>
         </div>
       )}
+
+      {controls}
 
       <div className={s.filterRow}>
         <div className={s.segment} role="group" aria-label="Show">
@@ -124,6 +130,7 @@ export function AgentLog() {
       error={q.error}
       onRetry={() => q.refetch()}
       agentStatus={health.data?.agent}
+      controls={<ControlsPanel />}
     />
   );
 }

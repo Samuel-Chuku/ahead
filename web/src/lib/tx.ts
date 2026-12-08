@@ -3,6 +3,11 @@ import { shortHash } from "./format.ts";
 /** Aevum testnet: the only chain with an explorer. The fork (440050) and local anvil (31337) have none. */
 export const EXPLORER_CHAIN_ID = 44005;
 const EXPLORER = "https://explorer-test.qday.info";
+/** Blockscout's API on the same host; it allows browser calls from any origin. */
+export const EXPLORER_API = `${EXPLORER}/api/v2`;
+
+/** An address on the explorer, only on Aevum testnet. */
+export const addressUrl = (chainId: number, address: string) => (chainId === EXPLORER_CHAIN_ID ? `${EXPLORER}/address/${address}` : null);
 
 export interface TxRefData {
   /** `0x9f3a…d04e`, lowercase. */
