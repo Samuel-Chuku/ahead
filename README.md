@@ -4,7 +4,8 @@
 
 | | |
 |---|---|
-| Live app | _added at deploy_ |
+| Live app | **[ahead-sandy.vercel.app](https://ahead-sandy.vercel.app)** |
+| Agent API | [api.ahead.samu3l.online/health](https://api.ahead.samu3l.online/health) |
 | Demo video | _added when recorded_ |
 | Contracts | [AheadPool](https://explorer-test.qday.info/address/0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA) · [AheadCheckout](https://explorer-test.qday.info/address/0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037), source verified on Aevum testnet |
 
@@ -40,7 +41,7 @@ signed offer may contain. A stolen agent key does bounded damage, and the owner 
 
 ## How to test
 
-Everything below runs against the live contracts on Aevum testnet. The demo shop is **Mama's Provisions**
+Everything below runs against the live app, [ahead-sandy.vercel.app](https://ahead-sandy.vercel.app), and the live contracts on Aevum testnet. The demo shop is **Mama's Provisions**
 (`0x93abb2B23159f3180257BEa2e35a46BAE18574d7`), an honest shop with real sales and an open advance. **Bright Star
 Gadgets** (`0x7edDd5C0e261c134E10A900C383d6F6B283F2B7D`) buys from itself through wallets it funded, and the agent
 declines it.
@@ -73,7 +74,7 @@ tUSD8 and tQDAY from the QDay testnet faucet.
 Needs `curl` and `jq`; the `cast` lines need [Foundry](https://book.getfoundry.sh/getting-started/installation).
 
 ```bash
-AGENT=<agent API URL from the table above>
+AGENT=https://api.ahead.samu3l.online
 RPC=https://rpc-test.qday.info
 POOL=0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA
 GOOD=0x93abb2B23159f3180257BEa2e35a46BAE18574d7
