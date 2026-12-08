@@ -1,46 +1,119 @@
-/* ===== /merchants: one card per shop ===== */
+/* ===== /merchants: your shop pinned, then the directory ===== */
 .page { max-width: var(--ah-max); padding: var(--ah-s8); display: flex; flex-direction: column; gap: var(--ah-s6); }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--ah-s4); flex-wrap: wrap; }
 .headText { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
 .title { font-size: var(--ah-size-h1); line-height: var(--ah-lh-h1); }
 .lede { max-width: 64ch; color: var(--ah-ink-2); }
+.hint { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: var(--ah-s6); }
-
-/* The tier's ink runs down the card's left edge; a shop with no tier keeps plain ink. */
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ah-s4);
-  padding: var(--ah-s6) var(--ah-s6) var(--ah-s6) calc(var(--ah-s6) + 8px);
-  background:
-    linear-gradient(var(--tier, var(--ah-ink)), var(--tier, var(--ah-ink))) left / 8px 100% no-repeat,
-    var(--ah-surface);
-  border-radius: var(--ah-r-panel);
-  color: var(--ah-ink);
-  text-decoration: none;
+/* ---- the tier badge: a square in the tier's ink ---- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  border-radius: var(--ah-r-inner);
+  background: var(--tier, var(--ah-ink));
+  color: var(--ah-on-tier);
+  font-size: var(--ah-size-h3);
+  line-height: 1;
 }
-.card:hover { color: var(--ah-ink); outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); }
-.cardHead { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ah-s3); }
-.cardName { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
-.name { font-size: var(--ah-size-h3); line-height: var(--ah-lh-h3); }
+.badgeBig { width: 72px; height: 72px; font-size: var(--ah-size-h1); }
+.badgeDeclined { background: var(--ah-tex-hatch), var(--ah-sunk); border: var(--ah-bw) solid var(--ah-ink); }
+.badgeNone { background: none; border: var(--ah-bw) dashed var(--ah-ink); color: var(--ah-ink-3); }
 
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ah-s3); margin: 0; padding: var(--ah-s4) 0; background: var(--ah-perf) top / 100% var(--ah-bw) no-repeat, var(--ah-perf) bottom / 100% var(--ah-bw) no-repeat; }
+/* ---- tags ---- */
+.tags { display: flex; flex-wrap: wrap; gap: var(--ah-s2); align-items: center; }
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--ah-s2);
+  border-radius: var(--ah-r-chip);
+  background: var(--ah-sunk);
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ah-ink-2);
+}
+.yoursTag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--ah-s2);
+  border-radius: var(--ah-r-chip);
+  background: var(--ah-ink);
+  color: var(--ah-ground);
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---- the 30-day figures ---- */
+.stats { display: grid; grid-template-columns: repeat(4, 72px); gap: var(--ah-s4); margin: 0; }
 .stats div { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
 .stats dd { margin: 0; font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong); font-variant-numeric: tabular-nums; }
 .bad { text-decoration: underline; text-decoration-style: wavy; text-underline-offset: 4px; }
 
-.advance { display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; gap: var(--ah-s3); align-items: center; min-height: 24px; }
-.advanceText { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); grid-column: 1; }
-.advance > .advanceText:only-child { grid-column: 1 / -1; color: var(--ah-ink-2); }
+/* ---- your shop: a thick ink frame with the tier's ink down its left edge ---- */
+.yours {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-s4);
+  padding: var(--ah-s6);
+  background: var(--ah-surface);
+  border-radius: var(--ah-r-panel);
+  outline: var(--ah-bw) solid var(--ah-ink);
+  outline-offset: calc(var(--ah-bw) * -1);
+}
+.yoursHead { display: flex; gap: var(--ah-s4); align-items: flex-start; }
+.yoursName { font-size: var(--ah-size-h2, var(--ah-size-h3)); line-height: var(--ah-lh-h2, var(--ah-lh-h3)); }
+.yours .stats { padding-top: var(--ah-s4); background: var(--ah-perf) top / 100% var(--ah-bw) no-repeat; }
+.progress { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: var(--ah-s4); align-items: center; }
+.progressText { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
 /* A plain ink bar, not the meter: the lime cells and their transaction links live on the shop page. */
 .bar { height: 12px; border: var(--ah-bw) solid var(--ah-ink); border-radius: var(--ah-r-chip); overflow: hidden; }
 .barFill { display: block; height: 100%; background: var(--ah-ink); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--ah-s6); align-items: center; }
+.action { font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); text-underline-offset: 4px; }
 
-.open { font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); margin-top: auto; }
+/* ---- the directory ---- */
+.list { display: flex; flex-direction: column; gap: var(--ah-s3); padding: var(--ah-s6); background: var(--ah-surface); border-radius: var(--ah-r-panel); }
+.listHead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ah-s3); }
+.listTitle { font-size: var(--ah-size-h3); line-height: var(--ah-lh-h3); }
+.rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto 24px;
+  gap: var(--ah-s4);
+  align-items: center;
+  padding: var(--ah-s4) var(--ah-s2);
+  border-radius: var(--ah-r-control);
+  color: var(--ah-ink);
+  text-decoration: none;
+  background: var(--ah-perf) bottom / 100% var(--ah-bw) no-repeat;
+}
+.rows li:last-child .row { background-image: none; }
+.row:hover { color: var(--ah-ink); background-color: var(--ah-sunk); }
+.rowName { display: flex; flex-direction: column; gap: var(--ah-s2); min-width: 0; }
+.name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--ah-s2); font-weight: var(--ah-weight-strong); font-size: var(--ah-size-body); line-height: var(--ah-lh-body); }
+.addr { font-weight: normal; white-space: nowrap; font-size: var(--ah-size-label); color: var(--ah-ink-3); }
+.go { font-size: var(--ah-size-h3); }
 
 @media (max-width: 959.98px) {
   .page { padding: var(--ah-s4); }
-  .grid { grid-template-columns: minmax(0, 1fr); }
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row { grid-template-columns: 48px minmax(0, 1fr); }
+  .row .stats { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .go { display: none; }
+  .progress { grid-template-columns: minmax(0, 1fr); }
+  .yours .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

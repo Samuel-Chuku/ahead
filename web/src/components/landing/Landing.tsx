@@ -3,7 +3,7 @@
 import { aheadDeployments } from "@aevum-kit/aevum";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import btn from "@/components/ahead/Button.module.css";
 import { Chip, TierChip } from "@/components/ahead/Chip";
 import { ExternalGlyph } from "@/components/ahead/glyphs";
@@ -28,6 +28,53 @@ function Cite({ n }: { n: number }) {
     <a className={s.cite} href={`#source-${n}`} aria-label={`Source ${n}`}>
       [{n}]
     </a>
+  );
+}
+
+/** Sources shown before "Show all". */
+const SOURCES_SHOWN = 3;
+
+/**
+ * The sources, folded: the first three, then "Show all". A citation further up ([5]) links to #source-5, so
+ * arriving at a hidden one opens the list first and then scrolls to it.
+ */
+function SourceList() {
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    const open = () => {
+      const m = /^#source-(\d+)$/.exec(window.location.hash);
+      if (!m || Number(m[1]) <= SOURCES_SHOWN) return;
+      setAll(true);
+      requestAnimationFrame(() => document.getElementById(`source-${m[1]}`)?.scrollIntoView({ block: "center" }));
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
+  const shown = all ? SOURCES : SOURCES.slice(0, SOURCES_SHOWN);
+  return (
+    <>
+      <ol className={s.sources}>
+        {shown.map((src) => (
+          <li key={src.n} id={`source-${src.n}`} className={s.source}>
+            <span className={s.sourceN}>[{src.n}]</span>
+            <div className={s.sourceBody}>
+              <p>{src.claim}</p>
+              <a href={src.url} target="_blank" rel="noreferrer" className={s.sourceLink}>
+                {src.publisher} · {src.title} · {src.date}
+                <ExternalGlyph />
+                <span className="ah-sr">(opens in a new tab)</span>
+              </a>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {SOURCES.length > SOURCES_SHOWN && (
+        <button type="button" className={s.textAction} aria-expanded={all} onClick={() => setAll((v) => !v)}>
+          {all ? `Show the first ${SOURCES_SHOWN}` : `Show all ${SOURCES.length} sources`}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -362,21 +409,7 @@ export function Landing() {
       {/* ---------------------------------------------------------------- sources */}
       <section className={s.section} aria-labelledby="sources">
         <SectionHead index="06" title="Sources" lede="Each figure above was checked against its source on 8 December 2026." />
-        <ol className={s.sources}>
-          {SOURCES.map((src) => (
-            <li key={src.n} id={`source-${src.n}`} className={s.source}>
-              <span className={s.sourceN}>[{src.n}]</span>
-              <div className={s.sourceBody}>
-                <p>{src.claim}</p>
-                <a href={src.url} target="_blank" rel="noreferrer" className={s.sourceLink}>
-                  {src.publisher} · {src.title} · {src.date}
-                  <ExternalGlyph />
-                  <span className="ah-sr">(opens in a new tab)</span>
-                </a>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <SourceList />
       </section>
 
       {/* ---------------------------------------------------------------- footer */}

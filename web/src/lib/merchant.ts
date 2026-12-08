@@ -18,8 +18,13 @@ export function merchantName(address: string): string | null {
   return null;
 }
 
-/** Every named shop, for the /merchants directory: address and display name, in the order above. */
-export const KNOWN_MERCHANTS: { address: string; name: string }[] = NAMES.flatMap(([a, name]) => (a?.trim() ? [{ address: a.trim(), name }] : []));
+/** What each demo shop sells, for its tag in the /merchants directory. */
+const CATEGORIES: Record<string, string> = { "Mama's Provisions": "Groceries", "Bright Star Gadgets": "Electronics" };
+
+/** Every named shop, for the /merchants directory: address, display name and category, in the order above. */
+export const KNOWN_MERCHANTS: { address: string; name: string; category: string | null }[] = NAMES.flatMap(([a, name]) =>
+  a?.trim() ? [{ address: a.trim(), name, category: CATEGORIES[name] ?? null }] : [],
+);
 
 /** The demo merchant the landing page shows, if configured. */
 export const DEMO_MERCHANT = process.env.NEXT_PUBLIC_MERCHANT_GOOD?.trim() || null;
