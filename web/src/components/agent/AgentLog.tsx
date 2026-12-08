@@ -1,14 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronGlyph } from "@/components/ahead/glyphs";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ahead/Button";
 import { HealthBadge } from "@/components/merchant/HealthBadge";
 import { Empty, Loading, Panel, RegionError } from "@/components/merchant/Region";
 import type { Decision } from "@/lib/agent";
 import { errorCopy } from "@/lib/merchant";
 import { useDecisions, useHealth } from "@/lib/useAgent";
 import s from "./Agent.module.css";
-import { DecisionCard } from "./DecisionCard";
+import { DecisionCard, decisionAnchor } from "./DecisionCard";
 
 type Filter = "all" | "offer" | "decline";
 
@@ -27,7 +27,10 @@ export function AgentLogView({
   agentStatus?: string;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const target = useHashTarget(decisions);
   const shown = (decisions ?? []).filter((d) => filter === "all" || d.decision === filter);
+  const offers = (decisions ?? []).filter((d) => d.decision === "offer").length;
+  const declines = (decisions ?? []).length - offers;
 
   let body;
   if (loading) body = <Panel><Loading heights={[160, 160]} /></Panel>;
@@ -44,7 +47,7 @@ export function AgentLogView({
         <Empty>{filter === "offer" ? "No offers in the latest decisions." : "No declines in the latest decisions."}</Empty>
       </Panel>
     );
-  else body = shown.map((d) => <DecisionCard key={d.id} d={d} />);
+  else body = shown.map((d) => <DecisionCard key={d.id} d={d} highlight={target === decisionAnchor(d.id)} />);
 
   return (
     <main className={s.page}>
@@ -68,29 +71,46 @@ export function AgentLogView({
       )}
 
       <div className={s.filterRow}>
-        <label className={s.field}>
-          <span className="ah-label">Show</span>
-          <span className={s.selectWrap}>
-            <select className={s.select} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
-              <option value="all">All</option>
-              <option value="offer">Offers</option>
-              <option value="decline">Declines</option>
-            </select>
-            <span className={s.chevron} aria-hidden="true">
-              <ChevronGlyph />
-            </span>
-          </span>
-        </label>
-        {decisions && decisions.length > 0 && (
-          <span className={`ah-label ${s.count}`}>
-            {shown.length} of the latest {decisions.length}
-          </span>
-        )}
+        <div className={s.segment} role="group" aria-label="Show">
+          {(
+            [
+              ["all", `All · ${decisions?.length ?? 0}`],
+              ["offer", `Offers · ${offers}`],
+              ["decline", `Declines · ${declines}`],
+            ] as const
+          ).map(([f, label]) => (
+            <Button key={f} size="small" kind={filter === f ? "ticket" : "outline"} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              {label}
+            </Button>
+          ))}
+        </div>
+        {decisions && decisions.length > 0 && <span className={`ah-label ${s.count}`}>Newest first · the latest {decisions.length}</span>}
       </div>
 
       <div className={s.list}>{body}</div>
     </main>
   );
+}
+
+/**
+ * The decision named in the URL (#decision-12), once the log has loaded: it scrolls into view and is outlined.
+ * Merchant pages link here right after the agent decides.
+ */
+function useHashTarget(decisions: Decision[] | undefined): string | null {
+  const [target, setTarget] = useState<string | null>(null);
+  useEffect(() => {
+    const read = () => setTarget(window.location.hash.slice(1) || null);
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  const loaded = Boolean(decisions?.length);
+  useEffect(() => {
+    if (!target || !loaded) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(target)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }, [target, loaded]);
+  return target;
 }
 
 /** /agent: the live decision log, newest first, refreshed every 15 seconds while the tab is visible. */

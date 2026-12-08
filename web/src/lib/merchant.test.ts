@@ -53,6 +53,7 @@ describe("tier ladder", () => {
     assert.equal(m.daysTarget(TIERS, f({ activeDays30: 1 })), "Tier C needs 2");
     assert.equal(m.daysTarget(TIERS, f({ activeDays30: 5 })), "Tier A needs 7");
     assert.equal(m.daysTarget(TIERS, f({ activeDays30: 7 })), "Tier A reached");
+    assert.equal(m.daysTarget(TIERS, f({ activeDays30: 1, washShareBps: 10_000 })), "No tier · wash trading");
     assert.equal(m.rungTerms(TIERS[0]!), "6% · 10%");
   });
 });
@@ -61,7 +62,7 @@ describe("declines and errors", () => {
   it("are specific, with the merchant's own numbers", () => {
     assert.equal(
       m.declineCopy("wash_share", f({ washShareBps: 3100 })),
-      "Not yet. 31% of your volume came from buyers your own wallet funded, so it can't count toward an offer.",
+      "Declined for wash trading. 31% of the volume came from buyers the shop's own wallet funded. Selling to yourself never counts toward an offer, however many sales it adds.",
     );
     assert.equal(m.declineCopy("too_few_sales", f({ count30: 1 })), "Not yet. 1 sale in the last 30 days; offers start at 10.");
     assert.match(m.errorCopy("rate_limited"), /3 offers this hour/);

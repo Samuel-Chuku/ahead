@@ -40,3 +40,11 @@
   border-color: var(--tier, var(--ah-ink));
   color: var(--ah-on-tier);
 }
+
+/* An agent decline: filled in the decline ink, with the hatch swatch that marks every blocked state. */
+.declined {
+  background: var(--ah-decline);
+  border-color: var(--ah-decline);
+  color: var(--ah-on-tier);
+}
+.declined .swatch { background: var(--ah-tex-hatch), var(--ah-decline); border-right-color: var(--ah-on-tier); }

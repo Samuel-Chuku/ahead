@@ -1,0 +1,49 @@
+/* The strip a merchant sees while the agent decides and right after. A 12px swatch on the left carries the state:
+   the dither while deciding, the tier's ink for an offer, the decline ink over the hatch for a decline. The strip
+   is ruled off in the same ink, so the answer reads at a glance. */
+.strip {
+  --mark: var(--ah-ink);
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ah-s3);
+  padding-right: var(--ah-s4);
+  min-height: 64px;
+  border: var(--ah-bw) solid var(--mark);
+  border-radius: var(--ah-r-inner);
+  background: color-mix(in srgb, var(--mark) 10%, var(--ah-surface));
+  overflow: hidden;
+}
+.strip[data-state="deciding"] { border-style: dashed; background: var(--ah-surface); }
+.strip[data-state="offer"] { --mark: var(--tier, var(--ah-ink)); }
+.strip[data-state="decline"] { --mark: var(--ah-decline); }
+
+.swatch { align-self: stretch; border-right: var(--ah-bw) solid var(--mark); background: var(--mark); }
+.strip[data-state="deciding"] .swatch { background: var(--ah-tex-dither); border-right-style: dashed; animation: drift 1.2s linear infinite; }
+.strip[data-state="decline"] .swatch { background: var(--ah-tex-hatch), var(--mark); }
+
+.what { display: flex; flex-direction: column; gap: var(--ah-s1); padding: var(--ah-s3) 0; min-width: 0; }
+.stamp { display: flex; align-items: center; gap: var(--ah-s2); flex-wrap: wrap; }
+.step { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
+.right { color: var(--ah-ink-2); font-variant-numeric: tabular-nums; }
+
+.link {
+  font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-small);
+  line-height: var(--ah-lh-small);
+  color: var(--ah-ink);
+  white-space: nowrap;
+  text-underline-offset: 4px;
+  text-decoration-thickness: var(--ah-bw);
+}
+
+/* The dither drifts downward while the agent works. Reduced motion: it holds still. */
+@keyframes drift { to { background-position: 0 8px; } }
+@media (prefers-reduced-motion: reduce) {
+  .strip[data-state="deciding"] .swatch { animation: none; }
+}
+
+@media (max-width: 599.98px) {
+  .strip { grid-template-columns: 12px minmax(0, 1fr); }
+  .link, .right { grid-column: 2; padding-bottom: var(--ah-s3); }
+}

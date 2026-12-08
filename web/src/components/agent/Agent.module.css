@@ -5,35 +5,55 @@
   flex-direction: column;
   gap: var(--ah-s6);
 }
-.head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--ah-s4); flex-wrap: wrap; max-width: 720px; }
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--ah-s4); flex-wrap: wrap; }
 .headText { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
 .title { font-size: var(--ah-size-h1); line-height: var(--ah-lh-h1); }
 .lede { max-width: 720px; color: var(--ah-ink-2); }
-.list { display: flex; flex-direction: column; gap: var(--ah-s4); max-width: 720px; }
-
-/* ----- Filter: a native select styled as the text input, with the chevron SVG ----- */
-.filterRow { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--ah-s4); max-width: 720px; flex-wrap: wrap; }
-.field { display: flex; flex-direction: column; gap: var(--ah-s2); }
-.selectWrap { position: relative; display: inline-flex; }
-.select {
-  appearance: none;
-  height: var(--ah-control-h);
-  min-width: 200px;
-  padding: 0 var(--ah-s12) 0 var(--ah-s4);
-  border: 0;
-  border-radius: var(--ah-r-inner);
-  background: var(--ah-sunk);
-  color: var(--ah-ink);
-  font: inherit;
-  cursor: pointer;
+/* Two decisions a row where there's room (each card at least 480px), one below that. */
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
+  gap: var(--ah-s4);
+  align-items: start;
 }
-.select:focus-visible { outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); }
-.chevron { position: absolute; right: var(--ah-s4); top: 50%; transform: translateY(-50%); pointer-events: none; display: flex; }
+.list > :only-child:not(.card) { grid-column: 1 / -1; }
+
+/* ----- Filter: counted tabs, as in the merchant ledger ----- */
+.filterRow { display: flex; align-items: center; justify-content: space-between; gap: var(--ah-s4); flex-wrap: wrap; }
+.segment { display: flex; gap: var(--ah-s2); flex-wrap: wrap; }
 .count { color: var(--ah-ink-2); }
 
-/* ----- Decision card ----- */
-.card { background: var(--ah-surface); border-radius: var(--ah-r-panel); padding: var(--ah-s6); display: flex; flex-direction: column; gap: var(--ah-s4); min-width: 0; }
-.cardHead { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ah-s3); flex-wrap: wrap; }
+/* ----- Decision card -----
+   Each card carries its decision's ink as --mark: an offer its tier's ink (data-tier), a decline the decline ink.
+   The head is a band tinted in that ink and ruled off in it, so offers and declines read apart at a glance. */
+.card {
+  --mark: var(--ah-ink);
+  background: var(--ah-surface);
+  border-radius: var(--ah-r-panel);
+  padding: var(--ah-s6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-s4);
+  min-width: 0;
+  scroll-margin-top: var(--ah-s8);
+}
+.card[data-decision="offer"] { --mark: var(--tier, var(--ah-ink)); }
+.card[data-decision="decline"] { --mark: var(--ah-decline); }
+.cardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--ah-s3);
+  flex-wrap: wrap;
+  margin: calc(var(--ah-s6) * -1) calc(var(--ah-s6) * -1) 0;
+  padding: var(--ah-s4) var(--ah-s6);
+  border-radius: var(--ah-r-panel) var(--ah-r-panel) 0 0;
+  border-bottom: var(--ah-bw) solid var(--mark);
+  background: color-mix(in srgb, var(--mark) 14%, var(--ah-surface));
+}
+.card[data-decision="decline"] .decline { background: color-mix(in srgb, var(--mark) 8%, var(--ah-sunk)); }
+/* The decision a merchant page just linked to: outlined in its ink. */
+.cardTarget { outline: var(--ah-bw) solid var(--mark); outline-offset: var(--ah-s1); }
 .who { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
 .whoLine { display: flex; align-items: baseline; gap: var(--ah-s2); flex-wrap: wrap; }
 .name { font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink); text-decoration: none; }
@@ -88,7 +108,7 @@ a.name:hover { text-decoration: underline; text-underline-offset: 4px; text-deco
   border-radius: var(--ah-r-inner);
   overflow: hidden;
 }
-.strip { background: var(--ah-tex-hatch); border-right: var(--ah-bw) solid var(--ah-ink); }
+.strip { background: var(--ah-tex-hatch), var(--mark); border-right: var(--ah-bw) solid var(--mark); }
 .declineText { padding: var(--ah-s3) var(--ah-s4) var(--ah-s3) 0; }
 
 .paused {

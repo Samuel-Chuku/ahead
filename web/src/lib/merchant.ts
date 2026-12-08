@@ -31,6 +31,23 @@ export const DEMO_MERCHANT = process.env.NEXT_PUBLIC_MERCHANT_GOOD?.trim() || nu
 
 const pct = (bps: number) => bpsPercent(bps);
 
+/** The main decline reason in a few words, for the strip a merchant sees right after the agent decides. */
+export function declineShort(reason: string): string {
+  const short: Record<string, string> = {
+    written_off: "an earlier advance was written off",
+    advance_exists: "an advance is still open",
+    wash_share: "wash trading",
+    too_few_sales: "too few sales yet",
+    too_few_payers: "too few different buyers",
+    payer_concentration: "one buyer makes most of the volume",
+    insufficient_history: "not enough sales history yet",
+    prior_delinquency: "an earlier advance fell behind",
+    volume_too_low: "volume too low for the smallest advance",
+    pool_capacity: "the pool can't fund it right now",
+  };
+  return short[reason] ?? "see the agent's reasons";
+}
+
 /**
  * A decline, in plain words: what happened, what it means, what to do. Specific and kind, never an apology.
  * `reason` is the main (first) reason the agent returned.
@@ -42,7 +59,7 @@ export function declineCopy(reason: string, f: Features | null): string {
     case "advance_exists":
       return "You already have an advance open. A new offer becomes possible once it's repaid.";
     case "wash_share":
-      return `Not yet. ${f ? pct(f.washShareBps) : "Over 30%"} of your volume came from buyers your own wallet funded, so it can't count toward an offer.`;
+      return `Declined for wash trading. ${f ? pct(f.washShareBps) : "Over 30%"} of the volume came from buyers the shop's own wallet funded. Selling to yourself never counts toward an offer, however many sales it adds.`;
     case "too_few_sales":
       return `Not yet. ${f ? `${f.count30} ${f.count30 === 1 ? "sale" : "sales"}` : "Too few sales"} in the last 30 days; offers start at 10.`;
     case "too_few_payers":
@@ -237,6 +254,7 @@ export function nextStep(tiers: TierRow[], f: Features, tier: TierName | null): 
 
 /** The calendar footer's right label: `Tier A needs 7` (the next unmet day threshold) or `Tier A reached`. */
 export function daysTarget(tiers: TierRow[], f: Features): string {
+  if (f.washShareBps > MAX_WASH_BPS) return "No tier · wash trading";
   const unmet = [...tiers].reverse().find((t) => f.activeDays30 < t.minDays);
   return unmet ? `Tier ${unmet.tier} needs ${unmet.minDays}` : "Tier A reached";
 }

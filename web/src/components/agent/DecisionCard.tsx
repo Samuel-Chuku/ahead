@@ -1,28 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { Chip } from "@/components/ahead/Chip";
+import { Chip, DeclinedChip, TierChip } from "@/components/ahead/Chip";
 import { TxRef } from "@/components/ahead/TxRef";
 import type { Decision } from "@/lib/agent";
 import { back, bpsPercent, clock, shortAddress, weekdayDayMonth, withUnit } from "@/lib/format";
-import { declineCopy, merchantName } from "@/lib/merchant";
+import { declineCopy, MAX_WASH_BPS, merchantName } from "@/lib/merchant";
 import s from "./Agent.module.css";
 
-/** Over this wash share the agent declines, so the value carries the blocked chip. */
-const WASH_LIMIT_BPS = 3000;
+/** The card's anchor on /agent, so a merchant page can link straight to the decision it just got. */
+export const decisionAnchor = (id: number) => `decision-${id}`;
 
 /**
  * One underwriting decision, as a log entry: who, when, the agent's own words, the features it decided on,
  * and either the terms (with the acceptance once it's on chain) or the decline in plain words. No actions.
  */
-export function DecisionCard({ d }: { d: Decision }) {
+export function DecisionCard({ d, highlight }: { d: Decision; highlight?: boolean }) {
   const name = merchantName(d.merchant);
   const f = d.features;
   const offer = d.decision === "offer";
-  const wash = f.washShareBps > WASH_LIMIT_BPS;
+  const wash = f.washShareBps > MAX_WASH_BPS;
 
   return (
-    <article className={s.card} aria-label={`${offer ? "Offer" : "Decline"} for ${name ?? d.merchant}`}>
+    <article
+      id={decisionAnchor(d.id)}
+      className={`${s.card} ${highlight ? s.cardTarget : ""}`}
+      data-decision={d.decision}
+      data-tier={offer ? d.tier : undefined}
+      aria-label={`${offer ? "Offer" : "Decline"} for ${name ?? d.merchant}`}
+    >
       <header className={s.cardHead}>
         <div className={s.who}>
           <span className={s.whoLine}>
@@ -43,7 +49,7 @@ export function DecisionCard({ d }: { d: Decision }) {
             {weekdayDayMonth(d.createdAt)} · {clock(d.createdAt)}
           </span>
         </div>
-        {offer ? <Chip>Offer · tier {d.tier}</Chip> : <Chip variant="blocked">Declined</Chip>}
+        {offer ? <TierChip tier={d.tier ?? ""}>Offer · tier {d.tier}</TierChip> : <DeclinedChip />}
       </header>
 
       {d.rationale && (
@@ -92,7 +98,7 @@ function Feature({ label, value, flag }: { label: string; value: string; flag?: 
       <dt className="ah-label">{label}</dt>
       <dd className={s.featureValue}>
         {value}
-        {flag && <Chip variant="blocked">{flag}</Chip>}
+        {flag && <DeclinedChip>{flag}</DeclinedChip>}
       </dd>
     </div>
   );

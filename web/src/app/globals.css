@@ -51,6 +51,10 @@
   --ah-tier-b:       light-dark(#A4530F, #F2A65A); /* ochre  */
   --ah-tier-c:       light-dark(#7B3A9B, #CDA2EA); /* plum   */
   --ah-on-tier:      light-dark(#F6F2E9, #13120E);
+  /* ---- colour: the decline ink. A ledger's red: it marks an agent decline and nothing else, so an offer
+     (its tier's ink) and a decline read apart at a glance. Text on it is --ah-on-tier (6.8:1 light, 7.9:1
+     dark); as an edge on the surface it is 6.8:1 / 7.3:1. Never on money, buttons or links. */
+  --ah-decline:      light-dark(#A11D3B, #F4879C); /* crimson */
 
   /* ---- type ----
    The fallback INSIDE var() is required: an undefined var() with no fallback makes the whole

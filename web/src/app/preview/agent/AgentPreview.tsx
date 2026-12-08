@@ -1,7 +1,8 @@
 "use client";
 
 import { AgentLogView } from "@/components/agent/AgentLog";
-import type { Decision, Features } from "@/lib/agent";
+import { DecidingStrip, DecisionResultStrip } from "@/components/agent/DecisionStrip";
+import type { Decision, Features, OfferResult } from "@/lib/agent";
 
 /*
  * Fixture decisions for looking at the cards: not real. The merchants are the two demo shops so the names
@@ -37,6 +38,22 @@ const decisions: Decision[] = [
   },
 ];
 
+/** The merchant page's strips: while the agent decides, then an offer and a decline as they land. */
+const offerResult: OfferResult = {
+  decisionId: 3, decision: "offer", reasons: [], tier: "A", asOfBlock: 4_689_900, rationale: null,
+  terms: { principal: "1000000", feeBps: 600, holdbackBps: 1000, termDays: 60, fee: "60000", totalOwed: "1060000" },
+};
+const declineResult: OfferResult = { decisionId: 4, decision: "decline", reasons: ["wash_share"], asOfBlock: 4_690_118, rationale: null };
+
 export function AgentPreview() {
-  return <AgentLogView decisions={decisions} agentStatus="ok" />;
+  return (
+    <>
+      <section style={{ display: "grid", gap: 16, maxWidth: 720, padding: "32px 32px 0" }} aria-label="Merchant page strips">
+        <DecidingStrip />
+        <DecisionResultStrip result={offerResult} />
+        <DecisionResultStrip result={declineResult} />
+      </section>
+      <AgentLogView decisions={decisions} agentStatus="ok" />
+    </>
+  );
 }

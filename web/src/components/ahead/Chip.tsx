@@ -22,3 +22,13 @@ export function TierChip({ tier, children }: { tier: string; children?: ReactNod
     </span>
   );
 }
+
+/** An agent decline, in the decline ink: filled, hatched swatch, --ah-on-tier text. Only for declines. */
+export function DeclinedChip({ children }: { children?: ReactNode }) {
+  return (
+    <span className={`${s.chip} ${s.declined}`}>
+      <span className={s.swatch} aria-hidden="true" />
+      <span className={s.text}>{children ?? "Declined"}</span>
+    </span>
+  );
+}

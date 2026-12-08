@@ -7,6 +7,7 @@ import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError, toH
 import { useReadContract, useSignTypedData, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { AdvanceTicket } from "@/components/ahead/AdvanceTicket";
 import { Button } from "@/components/ahead/Button";
+import { DecidingStrip, DecisionResultStrip } from "@/components/agent/DecisionStrip";
 import { agent, AgentError, type OfferResult } from "@/lib/agent";
 import { acceptErrorCopy, declineCopy, errorCopy, ticketFromAdvance, ticketFromOffer } from "@/lib/merchant";
 import { useNetwork } from "@/lib/network";
@@ -50,7 +51,9 @@ export function TicketRegion({ merchant, isOwner, index }: { merchant: string; i
   const pool = usePool();
 
   const [requested, setRequested] = useState<OfferResult | null>(null);
-  const [requesting, setRequesting] = useState(false);
+  // Asking takes two steps: the merchant signs the request, then the agent decides.
+  const [phase, setPhase] = useState<"idle" | "signing" | "deciding">("idle");
+  const requesting = phase !== "idle";
   const [error, setError] = useState<string | null>(null);
 
   const { signTypedDataAsync } = useSignTypedData();
@@ -82,7 +85,8 @@ export function TicketRegion({ merchant, isOwner, index }: { merchant: string; i
 
   async function request() {
     setError(null);
-    setRequesting(true);
+    setRequested(null);
+    setPhase("signing");
     try {
       const requestId = toHex(crypto.getRandomValues(new Uint8Array(32)));
       const issuedAt = Math.floor(Date.now() / 1000);
@@ -92,13 +96,14 @@ export function TicketRegion({ merchant, isOwner, index }: { merchant: string; i
         primaryType: "OfferRequest",
         message: { merchant: merchant as Address, issuedAt: BigInt(issuedAt), requestId },
       });
+      setPhase("deciding");
       const result = await agent.requestOffer({ merchant, request: { merchant, issuedAt, requestId }, signature });
       setRequested(result);
       void qc.invalidateQueries({ queryKey: ["agent", "decisions"] });
     } catch (err) {
       setError(err instanceof AgentError ? errorCopy(err.code) : walletError(err));
     } finally {
-      setRequesting(false);
+      setPhase("idle");
     }
   }
 
@@ -133,6 +138,9 @@ export function TicketRegion({ merchant, isOwner, index }: { merchant: string; i
     </div>
   );
 
+  // While the agent decides, then its answer with a link to the full decision on /agent.
+  const strip = phase === "deciding" ? <DecidingStrip /> : requested ? <DecisionResultStrip result={requested} /> : null;
+
   if (adv.isPending || current.isPending) return <Panel><Loading heights={[200, 160]} /></Panel>;
   if (adv.isError && !adv.data) return <Panel><RegionError error={adv.error} onRetry={() => adv.refetch()} /></Panel>;
 
@@ -146,6 +154,7 @@ export function TicketRegion({ merchant, isOwner, index }: { merchant: string; i
   if (offerTicket) {
     return (
       <div className={s.request}>
+        {strip}
         <AdvanceTicket model={offerTicket} onAccept={isOwner && pool ? accept : undefined} />
         {errorRow}
       </div>
@@ -171,10 +180,11 @@ export function TicketRegion({ merchant, isOwner, index }: { merchant: string; i
             </p>
             {isOwner && (
               <Button glyph="→" busy={requesting} onClick={request}>
-                {requesting ? "Requesting… sign in your wallet" : "Request offer"}
+                {phase === "signing" ? "Sign the request in your wallet" : phase === "deciding" ? "The agent is deciding…" : "Request offer"}
               </Button>
             )}
           </div>
+          {strip}
           {decline && (
             <div className={s.decline} role="status">
               <span className={s.declineStrip} aria-hidden="true" />
