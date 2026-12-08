@@ -1,6 +1,6 @@
 /* ===== Landing (/), built from the system's own pieces: ticket, slab, panels, chips, ledger rows ===== */
 .page {
-  max-width: var(--ah-max);
+  max-width: var(--ah-max-wide);
   padding: var(--ah-s8);
   display: flex;
   flex-direction: column;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Martian_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
+import { Margin } from "@/components/shell/Margin";
 import { Rail } from "@/components/shell/Rail";
 import shell from "@/components/shell/Shell.module.css";
 import { themeBootScript } from "@/components/shell/ThemeSwitch";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <Providers>
           <Rail />
+          <Margin />
           <div className={shell.main}>{children}</div>
         </Providers>
       </body>
