@@ -14,7 +14,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
   gap: var(--ah-s4);
-  align-items: start;
+  align-items: stretch;
 }
 .list > :only-child:not(.card) { grid-column: 1 / -1; }
 
@@ -51,7 +51,7 @@
   border-bottom: var(--ah-bw) solid var(--mark);
   background: color-mix(in srgb, var(--mark) 14%, var(--ah-surface));
 }
-.card[data-decision="decline"] .decline { background: color-mix(in srgb, var(--mark) 8%, var(--ah-sunk)); }
+.card .decline { background: color-mix(in srgb, var(--mark) 8%, var(--ah-sunk)); }
 /* The decision a merchant page just linked to: outlined in its ink. */
 .cardTarget { outline: var(--ah-bw) solid var(--mark); outline-offset: var(--ah-s1); }
 .who { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
@@ -88,7 +88,11 @@ a.name:hover { text-decoration: underline; text-underline-offset: 4px; text-deco
   font-variant-numeric: tabular-nums;
 }
 
+/* The footer sits at the card's bottom, so cards in a row (equal height) line their footers up. */
 .terms {
+  margin-top: auto;
+  padding-top: var(--ah-s3);
+  background: var(--ah-perf) top / 100% var(--ah-bw) no-repeat;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -108,7 +112,9 @@ a.name:hover { text-decoration: underline; text-underline-offset: 4px; text-deco
   border-radius: var(--ah-r-inner);
   overflow: hidden;
 }
-.strip { background: var(--ah-tex-hatch), var(--mark); border-right: var(--ah-bw) solid var(--mark); }
+.strip { background: var(--mark); border-right: var(--ah-bw) solid var(--mark); }
+/* A decline's strip is hatched, like every blocked state; an offer's is solid ink. */
+.card[data-decision="decline"] .strip { background: var(--ah-tex-hatch), var(--mark); }
 .declineText { padding: var(--ah-s3) var(--ah-s4) var(--ah-s3) 0; }
 
 .paused {
@@ -124,3 +130,15 @@ a.name:hover { text-decoration: underline; text-underline-offset: 4px; text-deco
   .page { padding: var(--ah-s4); }
   .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.proof { display: flex; align-items: center; gap: var(--ah-s3); flex-wrap: wrap; }
+.blockLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  color: var(--ah-ink-2);
+  text-decoration: none;
+}
+a.blockLink:hover { color: var(--ah-ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: var(--ah-bw); }

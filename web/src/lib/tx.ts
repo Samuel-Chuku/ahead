@@ -6,6 +6,9 @@ const EXPLORER = "https://explorer-test.qday.info";
 /** Blockscout's API on the same host; it allows browser calls from any origin. */
 export const EXPLORER_API = `${EXPLORER}/api/v2`;
 
+/** A block on the explorer, only on Aevum testnet. */
+export const blockUrl = (chainId: number, block: number) => (chainId === EXPLORER_CHAIN_ID ? `${EXPLORER}/block/${block}` : null);
+
 /** An address on the explorer, only on Aevum testnet. */
 export const addressUrl = (chainId: number, address: string) => (chainId === EXPLORER_CHAIN_ID ? `${EXPLORER}/address/${address}` : null);
 

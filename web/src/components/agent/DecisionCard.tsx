@@ -4,8 +4,11 @@ import Link from "next/link";
 import { Chip, DeclinedChip, TierChip } from "@/components/ahead/Chip";
 import { TxRef } from "@/components/ahead/TxRef";
 import type { Decision } from "@/lib/agent";
-import { back, bpsPercent, clock, shortAddress, weekdayDayMonth, withUnit } from "@/lib/format";
+import { back, blockNumber, bpsPercent, clock, shortAddress, weekdayDayMonth, withUnit } from "@/lib/format";
+import { ExternalGlyph } from "@/components/ahead/glyphs";
 import { declineCopy, MAX_WASH_BPS, merchantName } from "@/lib/merchant";
+import { useNetwork } from "@/lib/network";
+import { blockUrl } from "@/lib/tx";
 import s from "./Agent.module.css";
 
 /** The card's anchor on /agent, so a merchant page can link straight to the decision it just got. */
@@ -68,26 +71,39 @@ export function DecisionCard({ d, highlight }: { d: Decision; highlight?: boolea
         <Feature label="Wash share" value={bpsPercent(f.washShareBps)} flag={wash ? "Over 30%" : undefined} />
       </dl>
 
-      {offer && d.terms ? (
-        <div className={s.terms}>
-          <span>
-            {withUnit(back(BigInt(d.terms.principal), "headline"))} · fee {bpsPercent(d.terms.feeBps)} · holdback {bpsPercent(d.terms.holdbackBps)} ·{" "}
-            {d.terms.termDays} d
-          </span>
+      {/* The outcome, in the decision's ink: why it was declined, or what became of the offer. */}
+      <div className={s.decline}>
+        <span className={s.strip} aria-hidden="true" />
+        <p className={s.declineText}>
+          {offer
+            ? d.terms
+              ? `Offered ${withUnit(back(BigInt(d.terms.principal), "headline"))} at tier ${d.tier}. ${
+                  d.acceptTxHash
+                    ? "The shop accepted it in one transaction, and every sale since repays it."
+                    : "Signed for one hour; the shop decides whether to accept it."
+                }`
+              : `Offered at tier ${d.tier}.`
+            : declineCopy(d.reasons[0] ?? "", f)}
+        </p>
+      </div>
+
+      {/* Every card ends the same way: the terms (or that there are none), where the agent read the chain, and
+          for an accepted offer its acceptance. A decline never goes on chain, so its proof is the block it read. */}
+      <footer className={s.terms}>
+        <span>
+          {offer && d.terms
+            ? `${withUnit(back(BigInt(d.terms.principal), "headline"))} · fee ${bpsPercent(d.terms.feeBps)} · holdback ${bpsPercent(d.terms.holdbackBps)} · ${d.terms.termDays} d`
+            : "No terms · nothing goes on chain"}
+        </span>
+        <span className={s.proof}>
+          <BlockRef block={d.asOfBlock} />
           {d.acceptTxHash && (
             <TxRef hash={d.acceptTxHash}>
               <Chip>Accepted</Chip>
             </TxRef>
           )}
-        </div>
-      ) : (
-        !offer && (
-          <div className={s.decline}>
-            <span className={s.strip} aria-hidden="true" />
-            <p className={s.declineText}>{declineCopy(d.reasons[0] ?? "", f)}</p>
-          </div>
-        )
-      )}
+        </span>
+      </footer>
     </article>
   );
 }
@@ -101,5 +117,20 @@ function Feature({ label, value, flag }: { label: string; value: string; flag?: 
         {flag && <DeclinedChip>{flag}</DeclinedChip>}
       </dd>
     </div>
+  );
+}
+
+/** The block the agent read the shop's sales at, linked on the explorer where there is one. */
+function BlockRef({ block }: { block: number }) {
+  const { net } = useNetwork();
+  const url = blockUrl(net.chain.id, block);
+  const text = `Read at block ${blockNumber(block)}`;
+  return url ? (
+    <a className={s.blockLink} href={url} target="_blank" rel="noreferrer" title="The chain as the agent read it for this decision">
+      {text} <ExternalGlyph />
+      <span className="ah-sr">(opens in a new tab)</span>
+    </a>
+  ) : (
+    <span className={s.blockLink}>{text}</span>
   );
 }
