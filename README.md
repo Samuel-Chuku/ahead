@@ -5,6 +5,7 @@
 | | |
 |---|---|
 | Live app | **[ahead-sandy.vercel.app](https://ahead-sandy.vercel.app)** |
+| Simulator | [ahead-sandy.vercel.app/simulator](https://ahead-sandy.vercel.app/simulator): every rule on a chain in your tab, no wallet needed |
 | Agent API | [api.ahead.samu3l.online/health](https://api.ahead.samu3l.online/health) |
 | Demo video | _added when recorded_ |
 | Contracts | [AheadPool](https://explorer-test.qday.info/address/0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA) · [AheadCheckout](https://explorer-test.qday.info/address/0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037), source verified on Aevum testnet |
@@ -356,10 +357,12 @@ contracts/          Foundry: AheadCheckout, AheadPool, tests, deploy script
 agent/              Agent service (indexer, underwriter, API) and the demo scripts
   src/demo/         wallets, fund, register, sales, daily, recycle, wash-setup, deposit
 packages/aevum/     Chain config, ABIs and addresses shared by agent, web and examples
-web/                Next.js app (shop, sell, merchant, lend, agent pages) and the gasless relayer
+web/                Next.js app (shop, sell, merchant, lend, agent, simulator pages) and the gasless relayer
+  src/sim/          Simulator engine: in-tab EVM, scenarios, invariants, headless suite
 examples/           TypeScript examples from the starter kit
-tools/              Shanghai opcode check, ABI export
-docs/               Aevum deploy runbook
+tools/              Shanghai opcode check, ABI and simulator-bytecode export
+docs/               Aevum deploy runbook, simulator world model
+REAL_VS_SIMULATED.md  What in the simulator is production code and what is a stand-in
 ```
 
 ---
