@@ -1,0 +1,46 @@
+/* ===== /merchants: one card per shop ===== */
+.page { max-width: var(--ah-max); padding: var(--ah-s8); display: flex; flex-direction: column; gap: var(--ah-s6); }
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--ah-s4); flex-wrap: wrap; }
+.headText { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
+.title { font-size: var(--ah-size-h1); line-height: var(--ah-lh-h1); }
+.lede { max-width: 64ch; color: var(--ah-ink-2); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: var(--ah-s6); }
+
+/* The tier's ink runs down the card's left edge; a shop with no tier keeps plain ink. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-s4);
+  padding: var(--ah-s6) var(--ah-s6) var(--ah-s6) calc(var(--ah-s6) + 8px);
+  background:
+    linear-gradient(var(--tier, var(--ah-ink)), var(--tier, var(--ah-ink))) left / 8px 100% no-repeat,
+    var(--ah-surface);
+  border-radius: var(--ah-r-panel);
+  color: var(--ah-ink);
+  text-decoration: none;
+}
+.card:hover { color: var(--ah-ink); outline: var(--ah-bw) solid var(--ah-ink); outline-offset: calc(var(--ah-bw) * -1); }
+.cardHead { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ah-s3); }
+.cardName { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
+.name { font-size: var(--ah-size-h3); line-height: var(--ah-lh-h3); }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ah-s3); margin: 0; padding: var(--ah-s4) 0; background: var(--ah-perf) top / 100% var(--ah-bw) no-repeat, var(--ah-perf) bottom / 100% var(--ah-bw) no-repeat; }
+.stats div { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
+.stats dd { margin: 0; font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong); font-variant-numeric: tabular-nums; }
+.bad { text-decoration: underline; text-decoration-style: wavy; text-underline-offset: 4px; }
+
+.advance { display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; gap: var(--ah-s3); align-items: center; min-height: 24px; }
+.advanceText { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); grid-column: 1; }
+.advance > .advanceText:only-child { grid-column: 1 / -1; color: var(--ah-ink-2); }
+/* A plain ink bar, not the meter: the lime cells and their transaction links live on the shop page. */
+.bar { height: 12px; border: var(--ah-bw) solid var(--ah-ink); border-radius: var(--ah-r-chip); overflow: hidden; }
+.barFill { display: block; height: 100%; background: var(--ah-ink); }
+
+.open { font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); margin-top: auto; }
+
+@media (max-width: 959.98px) {
+  .page { padding: var(--ah-s4); }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

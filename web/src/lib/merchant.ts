@@ -18,6 +18,9 @@ export function merchantName(address: string): string | null {
   return null;
 }
 
+/** Every named shop, for the /merchants directory: address and display name, in the order above. */
+export const KNOWN_MERCHANTS: { address: string; name: string }[] = NAMES.flatMap(([a, name]) => (a?.trim() ? [{ address: a.trim(), name }] : []));
+
 /** The demo merchant the landing page shows, if configured. */
 export const DEMO_MERCHANT = process.env.NEXT_PUBLIC_MERCHANT_GOOD?.trim() || null;
 

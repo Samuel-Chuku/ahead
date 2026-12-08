@@ -259,8 +259,11 @@
     margin-right: auto;
   }
   .barWordmark:hover { color: var(--ah-on-rail); }
-  .barNav { display: flex; gap: var(--ah-s1); min-width: 0; }
-  .barNav .navItem { height: 40px; padding: 0 var(--ah-s2); font-size: 11px; }
+  /* Five items don't fit beside the wordmark at 360px: the nav scrolls sideways instead of overflowing. */
+  .barNav { display: flex; gap: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .barNav::-webkit-scrollbar { display: none; }
+  .barNav .navItem { flex: 0 0 auto; }
+  .barNav .navItem { height: 40px; padding: 0 6px; font-size: 11px; }
 
   /* The wallet sits in its own row under the bar: there's no room for it in 360px beside the nav. */
   .barConnect {

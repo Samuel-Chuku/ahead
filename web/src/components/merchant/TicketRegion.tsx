@@ -2,7 +2,7 @@
 
 import { aheadCheckoutAbi, aheadPoolAbi } from "@aevum-kit/aevum";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError, toHex, type Address, type Hex } from "viem";
 import { useReadContract, useSignTypedData, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { AdvanceTicket } from "@/components/ahead/AdvanceTicket";
@@ -64,13 +64,17 @@ export function TicketRegion({ merchant, isOwner, index }: { merchant: string; i
   const accepted = Boolean(advance && offer && advance.offerHash.toLowerCase() === offer.offerHash?.toLowerCase());
   const accepting = (write.isPending || Boolean(write.data)) && !accepted && !write.isError && receipt.status !== "error";
 
+  // Once per accepted offer: clear the request and the write, refetch the offer. `write` is a new object every
+  // render and reset() re-renders, so the effect keys on the advance's offer hash and reads reset from a ref.
+  const resetWrite = useRef(write.reset);
+  resetWrite.current = write.reset;
+  const acceptedHash = accepted ? advance!.offerHash.toLowerCase() : null;
   useEffect(() => {
-    if (accepted) {
-      setRequested(null);
-      write.reset();
-      void qc.invalidateQueries({ queryKey: ["agent", "offer"] });
-    }
-  }, [accepted, qc, write]);
+    if (!acceptedHash) return;
+    setRequested(null);
+    resetWrite.current();
+    void qc.invalidateQueries({ queryKey: ["agent", "offer"] });
+  }, [acceptedHash, qc]);
   useEffect(() => {
     if (write.error) setError(walletError(write.error));
     else if (receipt.status === "error") setError(walletError(receipt.error));

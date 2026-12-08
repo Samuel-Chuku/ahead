@@ -7,12 +7,13 @@ import s from "./Shell.module.css";
 import { ThemeSwitch } from "./ThemeSwitch";
 
 /**
- * The four destinations. A page joins the rail when it exists: `ready` flips as each one is built, so the
+ * The five destinations. A page joins the rail when it exists: `ready` flips as each one is built, so the
  * rail never links to a 404.
  */
 const NAV = [
-  { href: "/shop", label: "Shop", ready: true },
+  { href: "/shop", label: "Buy", ready: true },
   { href: "/sell", label: "Sell", ready: true },
+  { href: "/merchants", label: "Shops", ready: true },
   { href: "/lend", label: "Lend", ready: true },
   { href: "/agent", label: "Agent", ready: true },
 ] as const;
