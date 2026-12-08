@@ -61,7 +61,7 @@ declines it.
 ### In the browser, with a wallet
 
 You need a browser wallet on Aevum testnet (chain `44005`, RPC `https://rpc-test.qday.info`) holding a little
-tUSD8 and tQDAY from the QDay testnet faucet.
+tUSD8 and tQDAY from the [QDay testnet faucet](https://faucet.qday.info/en) (also linked from the app's side rail).
 
 1. **Buy** (`/shop`): pick an item and pay. You sign once and pay no gas; the app's relayer submits the payment.
    Open Mama's Provisions: while it has an advance open, 15% of your payment shows up as a repayment on its ticket.

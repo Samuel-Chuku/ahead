@@ -8,6 +8,7 @@ import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError, typ
 import { useAccount, useConfig, useWriteContract } from "wagmi";
 import { waitForTransactionReceipt } from "wagmi/actions";
 import { Button } from "@/components/ahead/Button";
+import { FaucetLink, needsFaucet } from "@/components/ahead/FaucetLink";
 import { TxRef } from "@/components/ahead/TxRef";
 import { Panel } from "@/components/merchant/Region";
 import { back, exact, parseUnits6, withUnit } from "@/lib/format";
@@ -228,7 +229,10 @@ export function LendPanel({ v, index }: { v: PoolView; index: string }) {
 
         {action}
         {needsApproval && !busy && !problem && (
-          <span className={s.note}>Two transactions: the first lets the pool take the amount, the second deposits it. Each needs a little tQDAY for gas.</span>
+          <span className={s.note}>
+            Two transactions: the first lets the pool take the amount, the second deposits it. Each needs a little tQDAY for gas. Free tQDAY and tUSD8:{" "}
+            <FaucetLink />
+          </span>
         )}
         {wrongNetwork && <Notice>Your wallet is on another network. Switch to {net.label} to lend.</Notice>}
         {mode === "deposit" && v.paused && <Notice>{lendErrorCopy("EnforcedPause")}</Notice>}
@@ -250,7 +254,9 @@ function Notice({ children }: { children: ReactNode }) {
   return (
     <p className={s.notice} role="alert">
       <span className={s.swatch} aria-hidden="true" />
-      <span>{children}</span>
+      <span>
+        {children} {typeof children === "string" && needsFaucet(children) && <FaucetLink />}
+      </span>
     </p>
   );
 }

@@ -7,6 +7,7 @@ import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError, toH
 import { useReadContract, useSignTypedData, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { AdvanceTicket } from "@/components/ahead/AdvanceTicket";
 import { Button } from "@/components/ahead/Button";
+import { FaucetLink, needsFaucet } from "@/components/ahead/FaucetLink";
 import { DecidingStrip, DecisionResultStrip } from "@/components/agent/DecisionStrip";
 import { agent, AgentError, type OfferResult } from "@/lib/agent";
 import { acceptErrorCopy, declineCopy, errorCopy, ticketFromAdvance, ticketFromOffer } from "@/lib/merchant";
@@ -134,7 +135,9 @@ export function TicketRegion({ merchant, isOwner, index }: { merchant: string; i
   const errorRow = error && (
     <div className={s.error} role="alert">
       <span className={s.hatch} aria-hidden="true" />
-      <span className={s.errorWhat}>{error}</span>
+      <span className={s.errorWhat}>
+        {error} {needsFaucet(error) && <FaucetLink />}
+      </span>
     </div>
   );
 

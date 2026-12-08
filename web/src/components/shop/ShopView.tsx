@@ -6,6 +6,7 @@ import { isAddress, isAddressEqual, type Address } from "viem";
 import { useSignTypedData } from "wagmi";
 import { Button } from "@/components/ahead/Button";
 import { Chip } from "@/components/ahead/Chip";
+import { FaucetLink, needsFaucet } from "@/components/ahead/FaucetLink";
 import { CopyButton } from "@/components/ahead/CopyButton";
 import { TxRef } from "@/components/ahead/TxRef";
 import { back, bpsPercent, shortAddress, shortOrder, withUnit } from "@/lib/format";
@@ -157,10 +158,18 @@ function ShopFor({ merchant, onChoose }: { merchant: Address | null; onChoose: (
           )}
 
           {action}
-          {p.stage !== "paid" && <span className={s.note}>No gas needed. You sign; Ahead&apos;s relayer submits.</span>}
+          {p.stage !== "paid" && (
+            <span className={s.note}>
+              No gas needed. You sign; Ahead&apos;s relayer submits. Need tUSD8? <FaucetLink>Free from the QDay faucet</FaucetLink>
+            </span>
+          )}
           {p.wrongNetwork && <Notice>Your wallet is on another network. Switch to {net.label} to pay.</Notice>}
           {p.relayEnabled === false && <Notice>Gasless checkout is off right now. Paying needs the shop&apos;s relayer.</Notice>}
-          {p.error && <Notice>{p.error}</Notice>}
+          {p.error && (
+            <Notice>
+              {p.error} {needsFaucet(p.error) && <FaucetLink />}
+            </Notice>
+          )}
 
           {p.paid && (
             <>

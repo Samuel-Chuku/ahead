@@ -6,6 +6,9 @@ const EXPLORER = "https://explorer-test.qday.info";
 /** Blockscout's API on the same host; it allows browser calls from any origin. */
 export const EXPLORER_API = `${EXPLORER}/api/v2`;
 
+/** QDay's testnet faucet: free tQDAY for gas and tUSD8 to pay with. */
+export const FAUCET_URL = "https://faucet.qday.info/en";
+
 /** A block on the explorer, only on Aevum testnet. */
 export const blockUrl = (chainId: number, block: number) => (chainId === EXPLORER_CHAIN_ID ? `${EXPLORER}/block/${block}` : null);
 

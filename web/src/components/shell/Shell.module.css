@@ -93,6 +93,19 @@
 .navItem[aria-current="page"] { background: var(--ah-on-rail); color: var(--ah-rail-bg); }
 
 .spacer { flex: 1 1 auto; }
+/* The faucet: an outside link, so it reads as a nav item with the external glyph, set apart by a dashed edge. */
+.railNav ~ .faucet,
+.faucet {
+  width: 56px;
+  height: 56px;
+  flex-direction: column;
+  gap: 2px;
+  outline: var(--ah-bw) dashed var(--ah-on-rail-2);
+  outline-offset: calc(var(--ah-bw) * -1);
+  margin-bottom: var(--ah-s2);
+  letter-spacing: 0;
+}
+.faucet:hover { outline-color: var(--ah-on-rail); }
 
 .theme,
 .barTheme {
@@ -268,7 +281,9 @@
   /* The wallet sits in its own row under the bar: there's no room for it in 360px beside the nav. */
   .barConnect {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ah-s3);
     margin: 0 var(--ah-s2);
     padding: 0 var(--ah-s3);
   }
@@ -291,6 +306,17 @@
     line-height: var(--ah-lh-small);
   }
   .connectBarButton:hover { background: var(--ah-sunk); }
+  .barFaucet {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ah-s1);
+    color: var(--ah-ink);
+    font-weight: var(--ah-weight-strong);
+    font-size: var(--ah-size-small);
+    line-height: var(--ah-lh-small);
+    text-underline-offset: 4px;
+    text-decoration-thickness: var(--ah-bw);
+  }
   .connectBarButton .connectSlot { color: var(--ah-ink); font-family: var(--ah-font-mono); font-size: var(--ah-size-label); }
   .accountBar { padding: 0 var(--ah-s2); border-radius: var(--ah-r-control); gap: var(--ah-s3); }
   .accountBar:hover { background: var(--ah-sunk); }

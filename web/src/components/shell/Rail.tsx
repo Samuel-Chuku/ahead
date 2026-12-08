@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { ConnectControl } from "./ConnectControl";
 import s from "./Shell.module.css";
 import { ThemeSwitch } from "./ThemeSwitch";
+import { ExternalGlyph } from "@/components/ahead/glyphs";
+import { FAUCET_URL } from "@/lib/tx";
 
 /**
  * The five destinations. A page joins the rail when it exists: `ready` flips as each one is built, so the
@@ -43,6 +45,11 @@ export function Rail() {
         </Link>
         {nav(s.railNav)}
         <div className={s.spacer} />
+        <a href={FAUCET_URL} target="_blank" rel="noreferrer" className={`${s.navItem} ${s.faucet}`} title="Free tQDAY and tUSD8 from QDay's testnet faucet">
+          <span>Faucet</span>
+          <ExternalGlyph />
+          <span className="ah-sr">(opens in a new tab)</span>
+        </a>
         <ThemeSwitch className={s.theme} />
         <ConnectControl placement="rail" />
       </aside>
@@ -55,6 +62,10 @@ export function Rail() {
         <ThemeSwitch className={s.barTheme} />
       </header>
       <div className={s.barConnect}>
+        <a href={FAUCET_URL} target="_blank" rel="noreferrer" className={s.barFaucet}>
+          Get test tokens <ExternalGlyph />
+          <span className="ah-sr">(opens in a new tab)</span>
+        </a>
         <ConnectControl placement="bar" />
       </div>
     </>

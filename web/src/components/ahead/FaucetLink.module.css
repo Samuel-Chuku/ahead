@@ -1,0 +1,10 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  color: inherit;
+  font-weight: var(--ah-weight-strong);
+  text-underline-offset: 4px;
+  text-decoration-thickness: var(--ah-bw);
+  white-space: nowrap;
+}

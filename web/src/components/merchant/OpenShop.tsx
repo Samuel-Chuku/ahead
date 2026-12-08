@@ -7,6 +7,7 @@ import { BaseError, UserRejectedRequestError, type Address } from "viem";
 import { useReadContract, useSignTypedData, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { Button } from "@/components/ahead/Button";
 import { Chip } from "@/components/ahead/Chip";
+import { FaucetLink, needsFaucet } from "@/components/ahead/FaucetLink";
 import { TxRef } from "@/components/ahead/TxRef";
 import { agent, AgentError, SHOP_CATEGORIES } from "@/lib/agent";
 import { errorCopy, merchantName } from "@/lib/merchant";
@@ -132,7 +133,9 @@ export function OpenShop({ merchant }: { merchant: Address }) {
           <span className={`${s.num} ah-display`}>1</span>
           <div className={s.body}>
             <span className={s.what}>Register this wallet on the Ahead checkout</span>
-            <span className={s.teach}>One transaction, a little tQDAY for gas. Sales to this wallet then build its history.</span>
+            <span className={s.teach}>
+              One transaction, a little tQDAY for gas (<FaucetLink>free from the QDay faucet</FaucetLink>). Sales to this wallet then build its history.
+            </span>
             {registered ? (
               <span className={s.done}>
                 <Chip>Registered</Chip>
@@ -181,7 +184,9 @@ export function OpenShop({ merchant }: { merchant: Address }) {
       {error && (
         <div className={s.error} role="alert">
           <span className={s.hatch} aria-hidden="true" />
-          <span>{error}</span>
+          <span>
+            {error} {needsFaucet(error) && <FaucetLink />}
+          </span>
         </div>
       )}
     </Panel>
