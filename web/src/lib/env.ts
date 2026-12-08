@@ -1,5 +1,5 @@
 import { isAddress, type Address, type Chain } from "viem";
-import { aevumFork, aevumTestnet, localAnvil } from "@aevum-kit/aevum";
+import { aevumFork, aevumTestnet, aheadDeployments, localAnvil } from "@aevum-kit/aevum";
 
 export type NetworkKey = "aevum" | "fork" | "local";
 
@@ -16,8 +16,16 @@ export interface Network {
   hasExplorer: boolean;
 }
 
-const address = (v: string | undefined): Address | undefined => (v && isAddress(v.trim()) ? (v.trim() as Address) : undefined);
-const block = (v: string | undefined): bigint | undefined => (v && /^\d+$/.test(v.trim()) ? BigInt(v.trim()) : undefined);
+/** Tolerates what a pasted env value often carries: spaces, quotes, and any letter case. */
+const clean = (v: string | undefined) => v?.trim().replace(/^["']|["']$/g, "").trim();
+const address = (v: string | undefined): Address | undefined => {
+  const c = clean(v);
+  return c && isAddress(c, { strict: false }) ? (c as Address) : undefined;
+};
+const block = (v: string | undefined): bigint | undefined => {
+  const c = clean(v);
+  return c && /^\d+$/.test(c) ? BigInt(c) : undefined;
+};
 
 // NEXT_PUBLIC_* values must be written out in full so Next.js can inline them into the browser bundle.
 const all: Record<NetworkKey, Network> = {
@@ -25,8 +33,9 @@ const all: Record<NetworkKey, Network> = {
     key: "aevum",
     label: "Aevum testnet",
     chain: aevumTestnet,
-    checkout: address(process.env.NEXT_PUBLIC_CHECKOUT_AEVUM),
-    deployBlock: block(process.env.NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM),
+    // Ahead's deployment on Aevum is fixed and recorded in @aevum-kit/aevum; the env values only override it.
+    checkout: address(process.env.NEXT_PUBLIC_CHECKOUT_AEVUM) ?? aheadDeployments.aevum?.checkout,
+    deployBlock: block(process.env.NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM) ?? aheadDeployments.aevum?.deployBlock,
     hasExplorer: true,
   },
   fork: {
