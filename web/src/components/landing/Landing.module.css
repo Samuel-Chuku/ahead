@@ -36,6 +36,16 @@
 .ctas { display: flex; flex-wrap: wrap; gap: var(--ah-s3); }
 .cta { text-decoration: none; }
 .cta:hover { color: inherit; }
+/* The demo video: a text link beside the two buttons, not a third button competing with them. */
+.watch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  min-height: var(--ah-control-h);
+  font-weight: var(--ah-weight-strong);
+  text-underline-offset: 4px;
+  text-decoration-thickness: var(--ah-bw);
+}
 
 .live {
   display: grid;
@@ -340,7 +350,7 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--ah-s4);
-  min-height: 48px;
+  min-height: var(--ah-control-h);
   background: var(--ah-perf) bottom / 100% var(--ah-bw) no-repeat;
 }
 .limit:nth-last-child(-n + 2) { background: none; }
@@ -392,7 +402,7 @@
   grid-template-columns: 160px minmax(0, 1fr) 16px;
   gap: var(--ah-s4);
   align-items: center;
-  min-height: 48px;
+  min-height: var(--ah-control-h);
   text-decoration: none;
   background: var(--ah-perf) bottom / 100% var(--ah-bw) no-repeat;
 }

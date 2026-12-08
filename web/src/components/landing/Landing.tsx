@@ -20,6 +20,8 @@ import s from "./Landing.module.css";
 const WASH_MERCHANT = process.env.NEXT_PUBLIC_MERCHANT_WASH?.trim() || null;
 const EXPLORER = "https://explorer-test.qday.info";
 const REPO = process.env.NEXT_PUBLIC_REPO_URL?.trim() || null;
+/** The demo video. Unset until it is published: the link appears once NEXT_PUBLIC_DEMO_VIDEO_URL is set. */
+const VIDEO = process.env.NEXT_PUBLIC_DEMO_VIDEO_URL?.trim() || null;
 const AEVUM = aheadDeployments.aevum;
 
 /** A footnote marker that jumps to its source at the foot of the page. */
@@ -177,6 +179,13 @@ export function Landing() {
             <Link href="/agent" className={`${btn.button} ${btn.outline} ${s.cta}`}>
               <span className={btn.label}>See the agent&apos;s decisions</span>
             </Link>
+            {VIDEO && (
+              <a href={VIDEO} target="_blank" rel="noreferrer" className={s.watch}>
+                Watch the demo
+                <ExternalGlyph />
+                <span className="ah-sr">(opens in a new tab)</span>
+              </a>
+            )}
           </div>
 
           <dl className={s.live}>
@@ -432,6 +441,14 @@ export function Landing() {
           <span>Built on Aevum testnet</span>
           <span aria-hidden="true">·</span>
           <span>Testnet only, not audited</span>
+          {VIDEO && (
+            <>
+              <span aria-hidden="true">·</span>
+              <a href={VIDEO} target="_blank" rel="noreferrer">
+                Demo video
+              </a>
+            </>
+          )}
           {REPO && (
             <>
               <span aria-hidden="true">·</span>

@@ -2,6 +2,28 @@
 
 **Working-capital advances for merchants who sell in tUSD8 on QDay Aevum, repaid automatically from their future sales.**
 
+| | |
+|---|---|
+| Live app | _added at deploy_ |
+| Demo video | _added when recorded_ |
+| Contracts | [AheadPool](https://explorer-test.qday.info/address/0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA) · [AheadCheckout](https://explorer-test.qday.info/address/0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037), source verified on Aevum testnet |
+
+## The problem
+
+Small shops run out of stock money before they run out of customers. A shop that could sell twice as much this
+month cannot buy twice the stock, because the bank says no or prices the loan out of reach.
+
+- The finance gap for small businesses in emerging markets is **$4.0 trillion**, and 38% of their demand for credit
+  goes unmet ([IFC, 2026](https://www.ifc.org/en/insights-reports/2026/msme-finance-gap-in-emerging-markets-and-developing-economies)).
+- In Nigeria, small businesses start mostly on **personal savings (68.3%)**; only 21.6% used bank credit
+  ([NBS and SMEDAN, 2017](https://nigerianstat.gov.ng/download/966)).
+- Where a bank does lend, the average maximum lending rate was **32.62%** in September 2026
+  ([ThisDay, from CBN data](https://www.thisdaylive.com/2026/10/26/despite-cut-in-mpr-average-maximum-lending-rate-rises-to-32-62/)).
+
+A fixed monthly repayment is the other trap: it is due in a slow month just the same as in a busy one.
+
+## How Ahead solves it
+
 A merchant who takes payments through Ahead's checkout builds an on-chain sales history. An underwriting agent
 reads that history, decides whether to offer an advance and on what terms, and signs the offer. The merchant
 accepts it in one transaction and the principal lands in their wallet. From then on, a fixed share of every sale
@@ -9,18 +31,84 @@ accepts it in one transaction and the principal lands in their wallet. From then
 collections and no repayment schedule: the merchant repays when, and only when, they sell.
 
 It is Stripe Capital and Shopify Capital rebuilt on stablecoin rails. The financing sits inside the checkout, so
-repayment happens at the moment of sale.
+repayment happens at the moment of sale. Lenders fund the pool and earn the fee.
 
 The agent can never move money. It can only sign offers, and the pool contract enforces hard limits on what a
 signed offer may contain. A stolen agent key does bounded damage, and the owner shuts it off with one transaction.
 
-> **Status:** contracts, agent and web app all run against Aevum testnet. Run the web app and the agent locally
-> (see [Run it locally](#run-it-locally)); everything also works from the command line and the agent's HTTP API.
+---
+
+## How to test
+
+Everything below runs against the live contracts on Aevum testnet. The demo shop is **Mama's Provisions**
+(`0x93abb2B23159f3180257BEa2e35a46BAE18574d7`), an honest shop with real sales and an open advance. **Bright Star
+Gadgets** (`0x7edDd5C0e261c134E10A900C383d6F6B283F2B7D`) buys from itself through wallets it funded, and the agent
+declines it.
+
+### In the browser, no wallet needed (about 3 minutes)
+
+1. **Home** (`/`): the loop replayed from the demo shop's real sales, the research with its sources, and how one
+   sale splits between the shop and the pool.
+2. **Shops** (`/merchants`): Mama's Provisions at tier B; Bright Star Gadgets **Declined · wash trading**.
+3. **Mama's Provisions** (click it): the Advance Ticket filling from real repayments, the tier ladder, active days,
+   and the sales ledger grouped by day. Filter to **Paid back** to see only the sales that repaid the advance.
+   Every row links to its transaction on the explorer.
+4. **Agent** (`/agent`): every decision the underwriter made, with its features, terms or decline reasons, and a
+   plain-language rationale.
+5. **Lend** (`/lend`): the pool's cash, money out on advances, fee income, and the share price above 1.00.
+
+### In the browser, with a wallet
+
+You need a browser wallet on Aevum testnet (chain `44005`, RPC `https://rpc-test.qday.info`) holding a little
+tUSD8 and tQDAY from the QDay testnet faucet.
+
+1. **Buy** (`/shop`): pick an item and pay. You sign once and pay no gas; the app's relayer submits the payment.
+   Open Mama's Provisions: while it has an advance open, 15% of your payment shows up as a repayment on its ticket.
+2. **Sell** (`/sell`): connect, then **Request offer**. A new wallet has no sales history, so the agent declines
+   and tells you why. That refusal is the agent working as designed.
+3. **Lend** (`/lend`): deposit a small amount and watch your shares; withdraw it again.
+
+### In a terminal, against the live deployment
+
+Needs `curl` and `jq`; the `cast` lines need [Foundry](https://book.getfoundry.sh/getting-started/installation).
+
+```bash
+AGENT=<agent API URL from the table above>
+RPC=https://rpc-test.qday.info
+POOL=0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA
+GOOD=0x93abb2B23159f3180257BEa2e35a46BAE18574d7
+WASH=0x7edDd5C0e261c134E10A900C383d6F6B283F2B7D
+
+curl -s $AGENT/health | jq                             # indexer caught up, agent ok
+curl -s $AGENT/merchants/$GOOD/features | jq           # what the underwriter sees: sales, active days, tier
+curl -s $AGENT/merchants/$WASH/features | jq           # the wash-trading share that gets it declined
+curl -s $AGENT/merchants/$GOOD/advance | jq '.advance | {status, owed, repaid, remaining}'
+curl -s $AGENT/decisions | jq '.decisions[0]'          # the latest underwriting decision and its rationale
+curl -s $AGENT/pool | jq .totals                       # money advanced, repaid, fee income
+
+cast call $POOL "totalAssets()(uint256)" --rpc-url $RPC   # pool value in raw tUSD8 (6 decimals)
+cast call $POOL "paused()(bool)" --rpc-url $RPC
+cast call $POOL "agentRevoked()(bool)" --rpc-url $RPC
+```
+
+### In a terminal, from source
+
+```bash
+git clone https://github.com/Samuel-Chuku/ahead && cd ahead
+make install    # Solidity libraries and JS packages (Node 24, pnpm, Foundry)
+make check      # build, contract tests, fork tests against real tUSD8, typecheck
+pnpm --filter agent test
+pnpm --filter web test
+```
+
+The full local run (a fork of Aevum, demo wallets, sales, the agent and the web app) is in
+[Run it locally](#run-it-locally).
 
 ---
 
 ## Contents
 
+- [How to test](#how-to-test)
 - [Live on Aevum testnet](#live-on-aevum-testnet)
 - [How it works](#how-it-works)
 - [Web app](#web-app)
@@ -32,6 +120,7 @@ signed offer may contain. A stolen agent key does bounded damage, and the owner 
 - [Tests](#tests)
 - [Static analysis (Slither)](#static-analysis-slither)
 - [Known limits](#known-limits)
+- [Provenance](#provenance)
 - [Credits and license](#credits-and-license)
 
 ---
@@ -47,7 +136,7 @@ signed offer may contain. A stolen agent key does bounded damage, and the owner 
 | **AheadCheckout** | [`0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037`](https://explorer-test.qday.info/address/0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037) (source verified) |
 | Offer-signing agent | [`0xd3C0e8FC0f70531890Beb2E95A9Ef34fea85dd5E`](https://explorer-test.qday.info/address/0xd3C0e8FC0f70531890Beb2E95A9Ef34fea85dd5E) |
 | Deploy block | `4531473` (30 Nov 2026) |
-| Agent permission | Expires 14 Dec 2026 17:09 UTC (`agentExpiry` `1797268198`); after that the owner calls `setAgent` again |
+| Agent permission | Expires 22 Dec 2026 07:46 UTC (renewed by `setAgent` on 8 Dec); after that the owner calls `setAgent` again |
 
 The addresses also live in [`packages/aevum/src/addresses.ts`](packages/aevum/src/addresses.ts), which the agent
 and the demo scripts read. The step-by-step deploy is in [`docs/deploy-aevum.md`](docs/deploy-aevum.md).
@@ -364,6 +453,22 @@ AheadCheckout had no findings.
 - **One agent service.** If it is down, the checkout and repayments keep working; merchants just cannot get new
   offers. The relayer's rate limits are in memory and do not hold across serverless instances.
 - **Testnet only.** Limits are sized for a 5 tUSD8 testnet budget.
+
+---
+
+## Provenance
+
+What in this repository came from where, so the work done in the challenge window is easy to tell apart.
+
+| | |
+|---|---|
+| Starting point | The [Aevum Starter Kit](https://github.com/qday-io/aevum-starter-kit) by QDay, imported unchanged as the first commit (`b7255d4`, 28 Nov 2026). It brought a single-merchant `Checkout.sol`, the gasless relayer route, the `@aevum-kit/aevum` package, example scripts and a starter web app |
+| Written for Ahead | Everything after that commit, 28 Nov to 8 Dec 2026: `AheadPool` and the multi-merchant `AheadCheckout` with its holdback split, all 108 contract tests, the agent service (indexer, underwriter, decision log, HTTP API, demo scripts), the web app's pages and design system, and the landing page. About 21,000 lines changed over the kit |
+| On chain | Deployed by the team's deployer `0x4B11611CF7C90aEc2003721d71107d7E1cBf37c2` at block `4531473` (30 Nov 2026); every sale, advance and repayment shown in the app is a real Aevum testnet transaction |
+| Libraries | OpenZeppelin Contracts and forge-std (git submodules); Next.js, wagmi, RainbowKit, viem and React Query from npm. Licenses in [NOTICE.md](NOTICE.md) |
+| Rationale text | The agent's plain-language explanations come from an LLM through NEAR AI. The LLM only writes the explanation; the terms come from a fixed policy, and an explanation that gets the terms wrong is thrown away and replaced by a template |
+| Research | Every figure on the landing page and in this README links to its source, listed in [`web/src/lib/landing.ts`](web/src/lib/landing.ts) and checked against the source on 8 Dec 2026 |
+| AI assistance | Built with Claude Code as a coding assistant. Product decisions, the design, testing and every on-chain transaction were the team's |
 
 ---
 
