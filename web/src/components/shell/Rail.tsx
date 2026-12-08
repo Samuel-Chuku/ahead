@@ -18,6 +18,7 @@ const NAV = [
   { href: "/merchants", label: "Shops", ready: true },
   { href: "/lend", label: "Lend", ready: true },
   { href: "/agent", label: "Agent", ready: true },
+  { href: "/simulator", label: "Sim", ready: true },
 ] as const;
 
 /**

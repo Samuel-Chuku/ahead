@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit --project anvil",
     "test:fork": "vitest run --project fork",
+    "test:sim": "vitest run --project sim",
     "demo:wallets": "tsx --env-file-if-exists=.env src/demo/wallets.ts",
     "demo:fund": "tsx --env-file-if-exists=.env src/demo/fund.ts",
     "demo:register": "tsx --env-file-if-exists=.env src/demo/register.ts",

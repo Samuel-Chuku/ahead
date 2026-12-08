@@ -1,5 +1,5 @@
 import { formatUnits } from "viem";
-import type { Features } from "./features";
+import type { Features } from "./featureFold";
 import { ADVANCE_RATE_BPS, type DeclineReason, type Decision, type Terms } from "./policy";
 
 /**

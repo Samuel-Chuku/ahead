@@ -1,4 +1,4 @@
-import type { Features } from "./features";
+import type { Features } from "./featureFold";
 
 /** On-chain pool state read at decision time. Amounts are raw 6-decimal units. */
 export interface PoolState {
