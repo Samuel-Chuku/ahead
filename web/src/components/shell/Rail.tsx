@@ -51,7 +51,7 @@ export function Rail() {
           Ahead
         </Link>
         {nav(s.barNav)}
-        <ThemeSwitch className={s.barTheme} compact />
+        <ThemeSwitch className={s.barTheme} />
       </header>
       <div className={s.barConnect}>
         <ConnectControl placement="bar" />

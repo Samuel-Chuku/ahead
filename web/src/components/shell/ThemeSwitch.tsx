@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AutoGlyph, MoonGlyph, SunGlyph } from "@/components/ahead/glyphs";
 
 export type ThemeChoice = "auto" | "light" | "dark";
 export const THEME_KEY = "ahead:theme";
 const NEXT: Record<ThemeChoice, ThemeChoice> = { auto: "light", light: "dark", dark: "auto" };
+const GLYPH = { auto: AutoGlyph, light: SunGlyph, dark: MoonGlyph } as const;
 
 /**
  * Runs in <head> before first paint, so a stored light or dark choice never flashes the OS default first.
@@ -29,10 +31,10 @@ function apply(t: ThemeChoice) {
 }
 
 /**
- * The theme switch: cycles auto → light → dark. Auto follows the OS. It only sets data-theme on <html>;
+ * The theme switch: cycles auto → light → dark, showing the current choice as its glyph (half disc, sun, moon). Auto follows the OS. It only sets data-theme on <html>;
  * every colour already carries both modes through light-dark().
  */
-export function ThemeSwitch({ className, compact }: { className?: string; compact?: boolean }) {
+export function ThemeSwitch({ className }: { className?: string }) {
   const [choice, setChoice] = useState<ThemeChoice | null>(null);
   // The rail and the top bar each hold a switch; an event keeps both labels in step.
   useEffect(() => {
@@ -42,6 +44,7 @@ export function ThemeSwitch({ className, compact }: { className?: string; compac
     return () => window.removeEventListener("ahead:theme", sync);
   }, []);
   const label = choice ?? "auto";
+  const Glyph = GLYPH[label];
   return (
     <button
       type="button"
@@ -53,7 +56,7 @@ export function ThemeSwitch({ className, compact }: { className?: string; compac
         window.dispatchEvent(new Event("ahead:theme"));
       }}
     >
-      <span aria-hidden="true">{compact ? label[0]!.toUpperCase() : label}</span>
+      <Glyph />
     </button>
   );
 }

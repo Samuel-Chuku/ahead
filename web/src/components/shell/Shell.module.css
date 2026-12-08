@@ -2,6 +2,31 @@
 .main { margin-left: calc(var(--ah-rail) + var(--ah-s3)); min-width: 0; }
 /* Each page caps its own width (--ah-max); centre it in the space beside the rail. */
 .main > * { margin-inline: auto; }
+/* From 1280px the right gutter keeps room for the margin strip. */
+@media (min-width: 1280px) { .main { margin-right: var(--ah-s12); } }
+
+/* The margin strip: the ledger's running head, set vertically down the right edge. Decorative, ink at low
+   contrast, never lime. Hidden where there is no gutter for it. */
+.margin {
+  position: fixed;
+  top: var(--ah-s3);
+  bottom: var(--ah-s3);
+  right: 0;
+  width: var(--ah-s12);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  border-left: var(--ah-bw) dashed var(--ah-line);
+}
+.margin > span {
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--ah-ink) 38%, transparent);
+}
+@media (min-width: 1280px) { .margin { display: flex; } }
 
 .rail {
   position: fixed;
@@ -86,8 +111,6 @@
   font-variation-settings: "wdth" var(--ah-wdth-mono);
   font-size: var(--ah-size-label);
   line-height: var(--ah-lh-label);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .theme { width: 56px; height: 32px; margin-bottom: var(--ah-s2); }
 .barTheme { width: 32px; height: 32px; flex: 0 0 auto; }
@@ -132,7 +155,17 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.connectRailButton { outline-style: dashed; letter-spacing: 0; }
 .connectRailButton:hover { outline-color: var(--ah-on-rail); }
+/* The empty address slot: the mono 0x and four dots, in the strong weight, above the word. */
+.connectSlot { font-weight: var(--ah-weight-strong); text-transform: none; color: var(--ah-on-rail); }
+.connectRailButton > span:last-child {
+  color: var(--ah-on-rail-2);
+  font-family: var(--ah-font-sans);
+  font-variation-settings: "wdth" var(--ah-wdth-body);
+  font-weight: var(--ah-weight-strong);
+  text-transform: none;
+}
 .connectRailButton:focus-visible { outline: 2px solid var(--ah-on-rail); outline-offset: 2px; }
 .accountRail { padding: var(--ah-s2) 0; border-radius: var(--ah-r-inner); }
 .accountRail:hover,
@@ -248,13 +281,14 @@
   .connectBarButton {
     padding: 0 var(--ah-s4);
     border-radius: var(--ah-r-control);
-    outline: var(--ah-bw) solid var(--ah-ink);
+    outline: var(--ah-bw) dashed var(--ah-ink);
     outline-offset: calc(var(--ah-bw) * -1);
     font-weight: var(--ah-weight-strong);
     font-size: var(--ah-size-small);
     line-height: var(--ah-lh-small);
   }
   .connectBarButton:hover { background: var(--ah-sunk); }
+  .connectBarButton .connectSlot { color: var(--ah-ink); font-family: var(--ah-font-mono); font-size: var(--ah-size-label); }
   .accountBar { padding: 0 var(--ah-s2); border-radius: var(--ah-r-control); gap: var(--ah-s3); }
   .accountBar:hover { background: var(--ah-sunk); }
   .accountBar .accountAddress { color: var(--ah-ink); }

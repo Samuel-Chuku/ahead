@@ -4,7 +4,6 @@ import { erc20Abi } from "@aevum-kit/aevum";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount, useReadContract } from "wagmi";
 import { Chip } from "@/components/ahead/Chip";
-import { WalletGlyph } from "@/components/ahead/glyphs";
 import { useToken } from "@/components/useToken";
 import { back, withUnit } from "@/lib/format";
 import { useNetwork } from "@/lib/network";
@@ -29,7 +28,7 @@ function useBalance() {
 /**
  * Our own wallet control on RainbowKit's ConnectButton.Custom (never its stock button). In the rail the
  * pieces stack to fit 56px; in the top bar they sit in a row.
- *  - Disconnected: an outline control, wallet glyph and `Connect`.
+ *  - Disconnected: a dashed (owed) control holding `0x····` and `Connect`: the address slot, not yet filled.
  *  - Wrong network: the blocked chip `WRONG NETWORK` and the text action `Switch to …`.
  *  - Connected: the short address as a label, the tUSD8 balance under it. Opens the account modal.
  */
@@ -46,7 +45,10 @@ export function ConnectControl({ placement }: { placement: "rail" | "bar" }) {
         if (!account || !chain) {
           return (
             <button type="button" className={rail ? s.connectRailButton : s.connectBarButton} onClick={openConnectModal}>
-              <WalletGlyph />
+              {/* The address this slot will hold, still owed: dashed, like everything expected but not here yet. */}
+              <span className={s.connectSlot} aria-hidden="true">
+                0x····
+              </span>
               <span>Connect</span>
             </button>
           );
