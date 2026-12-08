@@ -1,9 +1,10 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useAccount } from "wagmi";
 import { CopyButton } from "@/components/ahead/CopyButton";
 import { shortAddress } from "@/lib/format";
-import { merchantName } from "@/lib/merchant";
+import { useShopName } from "@/lib/useAgent";
 import { ActiveDays } from "./ActiveDays";
 import { HealthBadge } from "./HealthBadge";
 import { LedgerPanel } from "./LedgerPanel";
@@ -17,10 +18,10 @@ import { TierLadder } from "./TierLadder";
  * as header, ticket, tier, active days, ledger. Anyone can view a shop; only its own wallet can request or
  * accept an offer.
  */
-export function MerchantView({ merchant }: { merchant: string }) {
+export function MerchantView({ merchant, banner }: { merchant: string; /** Full width under the header (/sell: Open a shop). */ banner?: ReactNode }) {
   const { address } = useAccount();
   const isOwner = Boolean(address && address.toLowerCase() === merchant.toLowerCase());
-  const name = merchantName(merchant);
+  const name = useShopName(merchant);
 
   return (
     <main className={s.page}>
@@ -36,6 +37,8 @@ export function MerchantView({ merchant }: { merchant: string }) {
           <HealthBadge />
         </span>
       </header>
+
+      {banner}
 
       <div className={s.cols}>
         <div className={s.col}>

@@ -7,7 +7,7 @@ import { HealthBadge } from "@/components/merchant/HealthBadge";
 import type { Advance, FeaturesBody } from "@/lib/agent";
 import { back, bpsPercent, shortAddress, withUnit } from "@/lib/format";
 import { KNOWN_MERCHANTS, MAX_WASH_BPS } from "@/lib/merchant";
-import { useAdvance, useFeatures } from "@/lib/useAgent";
+import { useAdvance, useFeatures, useShops } from "@/lib/useAgent";
 import s from "./Merchants.module.css";
 
 /** Wash share above which the agent declines (the policy's 30%). */
@@ -54,7 +54,7 @@ function Tags({ shop, body, st, yours }: { shop: Shop; body: FeaturesBody | unde
       )}
       {st.open && <Chip>Advance open · {st.pct}% repaid</Chip>}
       {shop.category && <span className={s.tag}>{shop.category}</span>}
-      {shop.demo && <span className={s.tag}>Demo shop</span>}
+      <span className={s.tag}>{shop.demo ? "Demo shop" : "Community shop"}</span>
     </div>
   );
 }
@@ -158,7 +158,15 @@ function ShopRow({ shop }: { shop: Shop }) {
 export function MerchantsView() {
   const { address } = useAccount();
   const me = address?.toLowerCase();
-  const shops: Shop[] = KNOWN_MERCHANTS.map((m) => ({ ...m, demo: true }));
+  const dir = useShops();
+  // The demo shops first, by their fixed names; then every shop that opened itself, newest first, by the name it
+  // signed (or its short address until it names itself).
+  const demo: Shop[] = KNOWN_MERCHANTS.map((m) => ({ ...m, demo: true }));
+  const demoSet = new Set(demo.map((m) => m.address.toLowerCase()));
+  const community: Shop[] = (dir.data?.merchants ?? [])
+    .filter((m) => !demoSet.has(m.address))
+    .map((m) => ({ address: m.address, name: m.name, category: m.category, demo: false }));
+  const shops = [...demo, ...community];
   const mine = me ? (shops.find((x) => x.address.toLowerCase() === me) ?? { address: address!, name: null, category: null, demo: false }) : null;
   const others = shops.filter((x) => x.address.toLowerCase() !== me);
 

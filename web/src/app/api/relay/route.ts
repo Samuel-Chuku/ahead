@@ -7,7 +7,6 @@ import {
   isAddress,
   isHex,
   getAddress,
-  isAddressEqual,
   parseSignature,
   type Hex,
 } from "viem";
@@ -15,7 +14,8 @@ import { nonceManager, privateKeyToAccount, type PrivateKeyAccount } from "viem/
 import { aevumFork, aheadCheckoutAbi, isAnvilAccount, localAnvil } from "@aevum-kit/aevum";
 import { defaultNetwork, networkByChainId, type Network } from "@/lib/env";
 import { explain } from "@/lib/errors";
-import { priceOf, SHOP_MERCHANT } from "@/lib/shop";
+import { shopRefusal } from "@/lib/relayRules";
+import { priceOf } from "@/lib/shop";
 
 /**
  * The relayer behind the shop's gasless checkout. The buyer only signs; this route submits
@@ -23,7 +23,8 @@ import { priceOf, SHOP_MERCHANT } from "@/lib/shop";
  *
  * Anyone on the internet can call this route, and every transaction it sends costs YOUR gas.
  * The rails, in the order they run:
- *  1. Only YOUR Checkout, only payWithAuthorization, only to the shop's merchant. It never forwards arbitrary calls.
+ *  1. Only YOUR Checkout, only payWithAuthorization, only to a shop registered on it, never a shop paying itself
+ *    . It never forwards arbitrary calls.
  *  2. Only the price the app sets for the basket (priceOf). Dust payments to burn gas are refused.
  *  3. Not already paid, and not already being submitted.
  *  4. Simulated first, so a bad or expired signature costs nothing.
@@ -149,9 +150,8 @@ export async function POST(req: Request) {
   }
 
   const { merchant, items, orderId, from, amount, validAfter, validBefore, signature } = body;
-  if (!SHOP_MERCHANT) return fail(isDev ? "The shop has no merchant. Set NEXT_PUBLIC_MERCHANT_GOOD in web/.env.local." : "The shop isn't open right now.", 503);
   if (
-    !(typeof merchant === "string" && isAddress(merchant) && isAddressEqual(merchant, SHOP_MERCHANT)) ||
+    !(typeof merchant === "string" && isAddress(merchant)) ||
     !(typeof orderId === "string" && isHex(orderId) && orderId.length === 66) ||
     !(typeof from === "string" && isAddress(from)) ||
     !isUint(amount) || !isUint(validAfter) || !isUint(validBefore) ||
@@ -185,6 +185,16 @@ export async function POST(req: Request) {
     if (await client.readContract({ address: checkoutAddress, abi: aheadCheckoutAbi, functionName: "orderPaid", args: [shop, orderId] })) {
       inFlight.delete(flightKey);
       return fail("This order is already paid. Start a new order.", 409);
+    }
+    // Any shop registered on the checkout, never one paying itself. If registration can't be read, refuse.
+    const registered = await client
+      .readContract({ address: checkoutAddress, abi: aheadCheckoutAbi, functionName: "isRegistered", args: [shop] })
+      .then((r) => r as boolean)
+      .catch(() => null);
+    const refusal = shopRefusal(shop, getAddress(from), registered);
+    if (refusal) {
+      inFlight.delete(flightKey);
+      return fail(refusal.error, refusal.status);
     }
     if (overDailyLimit()) {
       inFlight.delete(flightKey);

@@ -5,8 +5,7 @@ import { TxRef } from "@/components/ahead/TxRef";
 import { Empty, Loading, Panel, RegionError } from "@/components/merchant/Region";
 import m from "@/components/merchant/Merchant.module.css";
 import { back, clock, exact, shortAddress, weekdayDayMonth, withUnit } from "@/lib/format";
-import { merchantName } from "@/lib/merchant";
-import { usePoolLedger } from "@/lib/useAgent";
+import { usePoolLedger, useShopName } from "@/lib/useAgent";
 import s from "./Lend.module.css";
 
 const day = (t: number) => Math.floor(t / 86_400);
@@ -69,7 +68,7 @@ export function RepaidPanel({ index }: { index: string }) {
                   <div className={m.row}>
                     <span className={m.time}>{clock(r.blockTime)}</span>
                     <span className={m.desc}>
-                      Advance #{r.advanceId} · {merchantName(r.account) ?? shortAddress(r.account)}
+                      Advance #{r.advanceId} · <ShopName address={r.account} />
                       <span className={m.mobileRef}>
                         <TxRef hash={r.txHash} compact />
                       </span>
@@ -102,4 +101,9 @@ export function RepaidPanel({ index }: { index: string }) {
       {body}
     </Panel>
   );
+}
+
+/** A shop's name, or its short address. */
+function ShopName({ address }: { address: string }) {
+  return <>{useShopName(address) ?? shortAddress(address)}</>;
 }

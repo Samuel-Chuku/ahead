@@ -6,7 +6,8 @@ import { TxRef } from "@/components/ahead/TxRef";
 import type { Decision } from "@/lib/agent";
 import { back, blockNumber, bpsPercent, clock, shortAddress, weekdayDayMonth, withUnit } from "@/lib/format";
 import { ExternalGlyph } from "@/components/ahead/glyphs";
-import { declineCopy, MAX_WASH_BPS, merchantName } from "@/lib/merchant";
+import { declineCopy, MAX_WASH_BPS } from "@/lib/merchant";
+import { useShopName } from "@/lib/useAgent";
 import { useNetwork } from "@/lib/network";
 import { blockUrl } from "@/lib/tx";
 import s from "./Agent.module.css";
@@ -19,7 +20,7 @@ export const decisionAnchor = (id: number) => `decision-${id}`;
  * and either the terms (with the acceptance once it's on chain) or the decline in plain words. No actions.
  */
 export function DecisionCard({ d, highlight }: { d: Decision; highlight?: boolean }) {
-  const name = merchantName(d.merchant);
+  const name = useShopName(d.merchant);
   const f = d.features;
   const offer = d.decision === "offer";
   const wash = f.washShareBps > MAX_WASH_BPS;

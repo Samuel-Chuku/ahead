@@ -99,3 +99,15 @@ CREATE TABLE IF NOT EXISTS decisions (
   offer_hash       TEXT
 );
 CREATE INDEX IF NOT EXISTS decisions_merchant ON decisions (merchant, id);
+
+-- A shop's name and category, set by the shop itself with an EIP-712 signature.
+-- Not rebuildable from chain: back these up with the volume. name_key is the lowercased name, so names are unique.
+CREATE TABLE IF NOT EXISTS shop_profiles (
+  merchant   TEXT    PRIMARY KEY,
+  name       TEXT    NOT NULL,
+  name_key   TEXT    NOT NULL UNIQUE,
+  category   TEXT    NOT NULL,
+  issued_at  INTEGER NOT NULL,
+  signature  TEXT    NOT NULL,
+  updated_at INTEGER NOT NULL
+);

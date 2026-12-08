@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { agent } from "./agent";
+import { merchantName } from "./merchant";
 
 /**
  * Polling: there is no push, so every read refreshes every 5 seconds. React Query pauses the interval while
@@ -33,3 +34,19 @@ export const useCurrentOffer = (m: string | null) =>
 export const useDecisions = () => useQuery({ queryKey: ["agent", "decisions"], queryFn: () => agent.decisions(100), ...POLL, refetchInterval: 15_000 });
 
 export const usePoolLedger = () => useQuery({ queryKey: ["agent", "pool"], queryFn: () => agent.pool(50), ...POLL });
+
+/** Every shop registered on the checkout, with the names shops gave themselves. */
+export const useShops = () => useQuery({ queryKey: ["agent", "shops"], queryFn: agent.shops, ...POLL, refetchInterval: 15_000 });
+
+/**
+ * A shop's display name: a demo shop's fixed name first (nobody else may take it), then the name the shop
+ * signed for itself, else null (callers show the short address).
+ */
+export function useShopName(address: string | null | undefined): string | null {
+  const shops = useShops();
+  if (!address) return null;
+  const fixed = merchantName(address);
+  if (fixed) return fixed;
+  const a = address.toLowerCase();
+  return shops.data?.merchants.find((m) => m.address === a)?.name ?? null;
+}

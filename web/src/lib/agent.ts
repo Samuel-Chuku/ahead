@@ -193,6 +193,26 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+/** A shop registered on the checkout, as the agent's directory has it (GET /merchants). */
+export interface ShopEntry {
+  address: string;
+  name: string | null;
+  category: string | null;
+  registeredBlock: number;
+  sales30: number;
+  volume30: string;
+}
+export interface ShopsBody {
+  asOfBlock: number;
+  merchants: ShopEntry[];
+}
+export interface ShopProfileBody {
+  profile: { merchant: string; name: string; category: string; issuedAt: number };
+}
+
+/** The categories a shop can pick (the agent's list; anything else is refused). */
+export const SHOP_CATEGORIES = ["Groceries", "Food & drink", "Fashion", "Electronics", "Beauty", "Services", "Crafts", "Other"] as const;
+
 export const agent = {
   health: () => call<Health>("/health"),
   sales: (m: string, limit = 50) => call<SalesPage>(`/merchants/${m}/sales?limit=${limit}`),
@@ -201,6 +221,10 @@ export const agent = {
   features: (m: string) => call<FeaturesBody>(`/merchants/${m}/features`),
   pool: (limit = 50) => call<PoolBody>(`/pool?limit=${limit}`),
   decisions: (limit = 100) => call<DecisionsBody>(`/decisions?limit=${limit}`),
+  shops: () => call<ShopsBody>("/merchants"),
+  /** Names a shop: the profile must be signed by the shop's own wallet (EIP-712 "Ahead Shops" ShopProfile). */
+  saveProfile: (m: string, body: { profile: { merchant: string; name: string; category: string; issuedAt: number }; signature: string }) =>
+    call<ShopProfileBody>(`/merchants/${m}/profile`, { method: "POST", body: JSON.stringify(body) }),
   /** The merchant's open offer, or null when there is none. */
   currentOffer: async (m: string) => {
     try {

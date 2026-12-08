@@ -6,6 +6,7 @@ import { z } from "zod";
 import { AuthFailure, type RequestVerifier } from "./api/auth";
 import { DAYS_MAX, parseCursor, SALES_LIMIT_MAX, type Ledger } from "./api/ledger";
 import { HOUR_MS, MINUTE_MS, RateLimit } from "./api/limits";
+import { ShopError, type Shops } from "./api/shops";
 import type { Indexer } from "./indexer/sync";
 import type { Logger } from "./log";
 import type { AgentStatus } from "./underwriter/agentStatus";
@@ -21,13 +22,22 @@ export interface AppDeps {
   verifier?: RequestVerifier;
   /** The read-only routes (a merchant's sales, advance and days; the pool's ledger) are mounted only when a ledger is given. */
   ledger?: Pick<Ledger, "sales" | "advance" | "days" | "pool">;
+  /** The shop directory and shop names (GET /merchants, POST /merchants/:address/profile); mounted with the ledger. */
+  shops?: Pick<Shops, "list" | "saveProfile">;
   /** Browser origins allowed to call the API (the web app). Requests from any other Origin get 403. */
   corsOrigins?: string[];
   /** Header carrying the real client IP behind a proxy (e.g. cf-connecting-ip). */
   ipHeader?: string;
   /** Socket address when no proxy header is set. */
   remoteAddress?: (c: Context) => string | undefined;
-  limits?: { perMerchantPerHour?: number; globalPerHour?: number; featuresPerMinutePerIp?: number; readsPerMinutePerIp?: number };
+  limits?: {
+    perMerchantPerHour?: number;
+    globalPerHour?: number;
+    featuresPerMinutePerIp?: number;
+    readsPerMinutePerIp?: number;
+    profilesPerShopPerHour?: number;
+    profilesPerHour?: number;
+  };
   /** Clock for the rate limits, in milliseconds. */
   nowMs?: () => number;
   log?: Logger;
@@ -43,6 +53,19 @@ const offerBody = z
       issuedAt: z.number().int().nonnegative().max(2 ** 53),
       requestId: hex32,
     }),
+    signature: z.string().refine((s) => isHex(s) && s.length >= 130 && s.length <= 140, "invalid signature"),
+  })
+  .strict();
+const profileBody = z
+  .object({
+    profile: z
+      .object({
+        merchant: address,
+        name: z.string().max(64),
+        category: z.string().max(32),
+        issuedAt: z.number().int().nonnegative().max(2 ** 53),
+      })
+      .strict(),
     signature: z.string().refine((s) => isHex(s) && s.length >= 130 && s.length <= 140, "invalid signature"),
   })
   .strict();
@@ -121,6 +144,40 @@ export function createApp(deps: AppDeps | Pick<Indexer, "health">): Hono {
         return ledger.days(merchant, asOf, n.data);
       }),
     );
+
+    const shops = d.shops;
+    if (shops) {
+      const profilesPerShop = new RateLimit(d.limits?.profilesPerShopPerHour ?? 5, HOUR_MS, d.nowMs);
+      const profilesAll = new RateLimit(d.limits?.profilesPerHour ?? 60, HOUR_MS, d.nowMs);
+
+      app.get("/merchants", (c) => readIndex(c, async (asOf) => ({ merchants: await shops.list(asOf) })));
+
+      app.post("/merchants/:address/profile", async (c) => {
+        const m = address.safeParse(c.req.param("address"));
+        if (!m.success) return json(c, { error: "invalid_address" }, 400);
+        let raw: unknown;
+        try {
+          raw = await c.req.json();
+        } catch {
+          return json(c, { error: "invalid_json" }, 400);
+        }
+        const parsed = profileBody.safeParse(raw);
+        if (!parsed.success) return json(c, { error: "invalid_request", issues: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, 400);
+        const key = m.data.toLowerCase();
+        if (!profilesPerShop.check(key) || !profilesAll.check("all")) return json(c, { error: "rate_limited" }, 429);
+        const { profile, signature } = parsed.data;
+        try {
+          const stored = await shops.saveProfile(m.data, { ...profile, issuedAt: BigInt(profile.issuedAt) }, signature as `0x${string}`);
+          profilesPerShop.take(key);
+          profilesAll.take("all");
+          return json(c, { profile: stored });
+        } catch (err) {
+          if (err instanceof ShopError) return json(c, { error: err.code }, err.httpStatus);
+          d.log?.error({ err: (err as Error).message }, "profile write failed");
+          return json(c, { error: "internal_error" }, 500);
+        }
+      });
+    }
 
     app.get("/pool", (c) =>
       readIndex(c, async (asOf) => {

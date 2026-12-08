@@ -4,6 +4,7 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
 import { Button } from "@/components/ahead/Button";
 import { MerchantView } from "@/components/merchant/MerchantView";
+import { OpenShop } from "@/components/merchant/OpenShop";
 import s from "@/components/merchant/Merchant.module.css";
 import { Empty, Panel } from "@/components/merchant/Region";
 import { RepaySimulator } from "@/components/merchant/RepaySimulator";
@@ -12,7 +13,7 @@ import { RepaySimulator } from "@/components/merchant/RepaySimulator";
 export function SellPage() {
   const { address, isConnected } = useAccount();
   const { openConnectModal } = useConnectModal();
-  if (isConnected && address) return <MerchantView merchant={address} />;
+  if (isConnected && address) return <MerchantView merchant={address} banner={<OpenShop merchant={address} />} />;
   return (
     <main className={s.page}>
       <header className={s.headText}>
