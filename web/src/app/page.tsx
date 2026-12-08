@@ -1,12 +1,10 @@
-import { notFound } from "next/navigation";
-import { MerchantView } from "@/components/merchant/MerchantView";
-import { DEMO_MERCHANT } from "@/lib/merchant";
+import { Landing } from "@/components/landing/Landing";
 
 /**
- * Until the landing page is built, the home page is the demo shop's merchant page: its live Advance Ticket,
- * ledger, tier and active days (the skill's fallback for the landing).
+ * The landing page: the Ahead loop replayed on the Advance Ticket from the demo shop's real sales, the research
+ * behind the product with its sources, how a sale splits, what the agent decides and refuses, and the limits
+ * that bind it. The demo shop's own merchant page lives at /merchants/<address>.
  */
 export default function Home() {
-  if (!DEMO_MERCHANT) notFound();
-  return <MerchantView merchant={DEMO_MERCHANT} />;
+  return <Landing />;
 }

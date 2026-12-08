@@ -116,7 +116,7 @@ None ──acceptOffer──▶ Active ──repaid == owed──▶ Repaid ─�
 
 ## Web app
 
-A Next.js app in [`web/`](web) with five pages, all reading live from the chain and the agent:
+A Next.js app in [`web/`](web) with a landing page and five app pages, all reading live from the chain and the agent:
 
 | Page | Who it is for | What it shows |
 |---|---|---|
@@ -126,7 +126,10 @@ A Next.js app in [`web/`](web) with five pages, all reading live from the chain 
 | `/lend` | Lender | Pool cash, outstanding principal and share price; deposit and withdraw; the pool's ledger with every repayment split into principal and fee |
 | `/agent` | Anyone | The underwriter's public decision log: features, terms or decline reasons, the rationale, and the acceptance transaction |
 
-The home page shows the demo merchant's page. Every transaction links to the explorer on Aevum.
+The home page (`/`) is the landing: it replays the Ahead loop on the Advance Ticket from the demo merchant's real
+sales on Aevum, sets out the research behind the product with every figure linked to its source, works through how
+a real sale splits, and shows the agent scoring an honest shop and a wash-trading one. Every transaction links to
+the explorer on Aevum.
 
 The relayer pays gas from a dedicated test wallet (`RELAYER_PRIVATE_KEY`, server-side only). It only calls
 `payWithAuthorization` on Ahead's checkout for the shop's merchant at the basket's price, skips orders already
@@ -324,7 +327,7 @@ pnpm --filter web dev
 | Contracts | `make test` | 108 tests: split conservation (fuzzed), nonce binding, order idempotency, access control, one test per `acceptOffer` check, cross-chain replay, every state transition, donation attack, reentrancy, pause, edge amounts, and invariants over random sequences of deposit, withdraw, accept, repay, prepay, donate and write-off |
 | Contracts on a fork of Aevum | `make test-fork` | Against the real tUSD8 and its EIP-3009 |
 | Agent, unit and local chain | `pnpm --filter agent test` | 125 tests: indexer (chunking, resume, reorg margin, breaker), features, policy, signing, rationale checks, API auth and limits, demo scripts on anvil |
-| Web | `pnpm --filter web test` | 36 tests: amount formatting, the Advance Ticket and repayment meter, merchant and shop data, pool and share-price maths, explorer links |
+| Web | `pnpm --filter web test` | 47 tests: amount formatting, the Advance Ticket and repayment meter, merchant and shop data, pool and share-price maths, explorer links, the landing replay |
 | Agent end to end on a fork | `pnpm --filter agent test:fork` | The real agent stack: 8 days of sales, a tier A offer for merchant-good, merchant-wash declined for wash trading, the offer accepted on-chain and repaid through sales, and the decision log, offers table and chain all agreeing |
 
 Every rule was checked by breaking it on purpose and confirming a test fails.
