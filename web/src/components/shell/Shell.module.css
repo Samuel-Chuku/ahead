@@ -1,5 +1,7 @@
 /* ===== App frame: the rail from 960px, a top bar under it ===== */
 .main { margin-left: calc(var(--ah-rail) + var(--ah-s3)); min-width: 0; }
+/* Each page caps its own width (--ah-max); centre it in the space beside the rail. */
+.main > * { margin-inline: auto; }
 
 .rail {
   position: fixed;
