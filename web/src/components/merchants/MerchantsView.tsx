@@ -6,12 +6,11 @@ import { Chip, TierChip } from "@/components/ahead/Chip";
 import { HealthBadge } from "@/components/merchant/HealthBadge";
 import type { Advance, FeaturesBody } from "@/lib/agent";
 import { back, bpsPercent, shortAddress, withUnit } from "@/lib/format";
-import { KNOWN_MERCHANTS } from "@/lib/merchant";
+import { KNOWN_MERCHANTS, MAX_WASH_BPS } from "@/lib/merchant";
 import { useAdvance, useFeatures } from "@/lib/useAgent";
 import s from "./Merchants.module.css";
 
 /** Wash share above which the agent declines (the policy's 30%). */
-const WASH_LIMIT_BPS = 3000;
 
 interface Shop {
   address: string;
@@ -22,7 +21,7 @@ interface Shop {
 
 /** What the agent makes of a shop right now, for its badge and tags. */
 function standing(body: FeaturesBody | undefined, adv: Advance | null) {
-  const wash = body ? body.features.washShareBps > WASH_LIMIT_BPS : false;
+  const wash = body ? body.features.washShareBps > MAX_WASH_BPS : false;
   const open = adv && (adv.status === "active" || adv.status === "delinquent") ? adv : null;
   const pct = open ? Number((BigInt(open.repaid) * 100n) / BigInt(open.owed)) : 0;
   return { wash, open, pct, tier: body?.tier ?? null };
@@ -62,7 +61,7 @@ function Tags({ shop, body, st, yours }: { shop: Shop; body: FeaturesBody | unde
 
 function Stats({ body }: { body: FeaturesBody | undefined }) {
   const f = body?.features;
-  const wash = f ? f.washShareBps > WASH_LIMIT_BPS : false;
+  const wash = f ? f.washShareBps > MAX_WASH_BPS : false;
   return (
     <dl className={s.stats}>
       <div>

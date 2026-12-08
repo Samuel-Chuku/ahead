@@ -38,6 +38,12 @@ describe("tier ladder", () => {
     assert.equal(m.nextStep(TIERS, f({ count30: 12, activeDays30: 1 }), null), "1 more active day for tier C");
     assert.equal(m.nextStep(TIERS, f({ count30: 3, activeDays30: 0 }), null), "7 more sales and 2 more active days for tier C");
     assert.equal(m.nextStep(TIERS, f({ count30: 46, activeDays30: 5 }), "B"), "2 more active days for tier A");
+    // Over the wash floor no tier is reachable, however close the counts are.
+    assert.equal(
+      m.nextStep(TIERS, f({ count30: 9, activeDays30: 1, washShareBps: 10_000 }), null),
+      "No tier while wash trading: 100% of volume came from buyers this shop funded (the limit is 30%)",
+    );
+    assert.notEqual(m.nextStep(TIERS, f({ count30: 9, activeDays30: 1, washShareBps: 3_000 }), null)?.startsWith("No tier"), true);
     assert.equal(m.nextStep(TIERS, f({ count30: 46, activeDays30: 9 }), "A"), null);
     // Thresholds met but history holds the tier back: no "more" to ask for.
     assert.equal(m.nextStep(TIERS, f({ count30: 46, activeDays30: 9 }), "B"), null);

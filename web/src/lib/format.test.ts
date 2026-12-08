@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  back, blockNumber, bpsPercent, clock, countdown, dayMonth, exact, owed, parseUnits6, percent, shortAddress, shortHash,
+  back, backVisible, blockNumber, bpsPercent, clock, countdown, dayMonth, exact, owed, parseUnits6, percent, shortAddress, shortHash,
   shortOrder, units, weekdayDayMonth, withUnit,
 } from "./format.ts";
 
@@ -15,6 +15,14 @@ describe("amounts that came back or are held round down", () => {
     assert.equal(back(1n, "ledger"), "0.0000");
     assert.equal(back(1n, "exact"), "0.000001");
     assert.equal(back(0n, "headline"), "0.00");
+  });
+
+  it("a headline figure under 0.01 keeps 4 places, so something owed never reads 0.00", () => {
+    assert.equal(backVisible(9_634n), "0.0096");
+    assert.equal(backVisible(9_999n), "0.0099");
+    assert.equal(backVisible(10_000n), "0.01");
+    assert.equal(backVisible(2_514_617n), "2.51");
+    assert.equal(backVisible(0n), "0.00");
   });
 });
 

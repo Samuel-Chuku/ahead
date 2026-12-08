@@ -209,11 +209,18 @@ export function ladder(tiers: TierRow[], f: Features, tier: TierName | null): Ru
   }));
 }
 
+/** The agent's wash floor (agent/src/underwriter/policy.ts FLOORS.maxWashBps): above it, every request is declined. */
+export const MAX_WASH_BPS = 3_000;
+
 /**
  * What's missing for the next rung up, in words: `3 more active days for tier C`. Null at tier A. With both
  * missing, sales come first.
  */
 export function nextStep(tiers: TierRow[], f: Features, tier: TierName | null): string | null {
+  // No amount of sales or days earns a tier while the wash share is over the floor: say that, not the gap.
+  if (f.washShareBps > MAX_WASH_BPS) {
+    return `No tier while wash trading: ${pct(f.washShareBps)} of volume came from buyers this shop funded (the limit is ${pct(MAX_WASH_BPS)})`;
+  }
   const order = [...tiers].reverse(); // C, B, A
   const from = tier ? order.findIndex((t) => t.tier === tier) + 1 : 0;
   const next = order[from];

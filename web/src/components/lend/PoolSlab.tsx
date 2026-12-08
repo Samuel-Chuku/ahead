@@ -1,6 +1,6 @@
 "use client";
 
-import { back, blockNumber, exact, withUnit } from "@/lib/format";
+import { back, backVisible, blockNumber, exact, withUnit } from "@/lib/format";
 import { sharePrice, totalAssets } from "@/lib/pool";
 import s from "./Lend.module.css";
 import type { PoolView } from "./usePoolState";
@@ -63,13 +63,13 @@ export function PoolSlab({ v }: { v: PoolView }) {
         <div className={s.stat}>
           <dt className={s.slabLabel}>Idle</dt>
           <dd className={s.statValue} title={withUnit(exact(p.idleCash))}>
-            {back(p.idleCash, "headline")}
+            {backVisible(p.idleCash)}
           </dd>
         </div>
         <div className={s.stat}>
           <dt className={s.slabLabel}>Out on advances</dt>
           <dd className={s.statValue} title={withUnit(exact(p.outstandingPrincipal))}>
-            {back(p.outstandingPrincipal, "headline")}
+            {backVisible(p.outstandingPrincipal)}
           </dd>
         </div>
         <div className={s.stat}>

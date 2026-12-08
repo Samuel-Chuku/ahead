@@ -47,6 +47,13 @@ export function units(raw: bigint, places: number, dir: "down" | "up"): string {
 /** Money that came back or is held: repaid, holdback, balances, pool figures. Rounds down. */
 export const back = (raw: bigint, place: Place) => units(raw, PLACES[place], "down");
 
+/**
+ * A headline figure that never reads 0.00 while something is there: under 0.01, the ledger's 4 places
+ * (`0.0096`, not `0.00`). Zero stays `0.00`.
+ */
+export const backVisible = (raw: bigint) =>
+  back(raw, raw > 0n && raw < SCALE / 10n ** BigInt(PLACES.headline) ? "ledger" : "headline");
+
 /** Money owed: total owed, remaining. Rounds up. */
 export const owed = (raw: bigint, place: Place) => units(raw, PLACES[place], "up");
 
