@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { Button } from "@/components/ahead/Button";
 import { Chip } from "@/components/ahead/Chip";
 import { TxRef } from "@/components/ahead/TxRef";
 import { Empty, Loading, Panel, RegionError } from "@/components/merchant/Region";
@@ -9,6 +11,9 @@ import { usePoolLedger, useShopName } from "@/lib/useAgent";
 import s from "./Lend.module.css";
 
 const day = (t: number) => Math.floor(t / 86_400);
+/** Repayments shown at first, and how many more each "Show more" adds. */
+const FIRST = 8;
+const PAGE = 20;
 
 /**
  * The lender's view of the one idea: what has come back to the pool through sales, the fee in it, and every
@@ -16,13 +21,18 @@ const day = (t: number) => Math.floor(t / 86_400);
  */
 export function RepaidPanel({ index }: { index: string }) {
   const q = usePoolLedger();
+  const [shop, setShop] = useState<string>("all");
+  const [shownCount, setShownCount] = useState(FIRST);
 
   let body;
   if (q.isPending) body = <Loading heights={[48, 48, 48, 48]} />;
   else if (q.isError && !q.data) body = <RegionError error={q.error} onRetry={() => q.refetch()} />;
   else {
     const { totals } = q.data!;
-    const rows = q.data!.rows.filter((r) => r.kind === "repaid");
+    const all = q.data!.rows.filter((r) => r.kind === "repaid");
+    const shops = [...new Set(all.map((r) => r.account.toLowerCase()))];
+    const matching = shop === "all" ? all : all.filter((r) => r.account.toLowerCase() === shop);
+    const rows = matching.slice(0, shownCount);
     const repaid = BigInt(totals.repaid);
     const fee = BigInt(totals.feeIncome);
     body = (
@@ -54,6 +64,24 @@ export function RepaidPanel({ index }: { index: string }) {
           </div>
         </div>
         <div className={s.rulePerf} aria-hidden="true" />
+        {shops.length > 1 && (
+          <div className={s.repaidFilter} role="group" aria-label="Filter repayments by shop">
+            {["all", ...shops].map((a) => (
+              <Button
+                key={a}
+                size="small"
+                kind={shop === a ? "ticket" : "outline"}
+                aria-pressed={shop === a}
+                onClick={() => {
+                  setShop(a);
+                  setShownCount(FIRST);
+                }}
+              >
+                {a === "all" ? "All shops" : <ShopName address={a} />}
+              </Button>
+            ))}
+          </div>
+        )}
         {rows.length === 0 ? (
           <Empty>Nothing has come back yet. While a shop has an advance, a share of each of its sales repays the pool, and it lands here.</Empty>
         ) : (
@@ -90,6 +118,18 @@ export function RepaidPanel({ index }: { index: string }) {
                 </div>
               );
             })}
+          </div>
+        )}
+        {matching.length > 0 && (
+          <div className={s.repaidFoot}>
+            <span className="ah-label">
+              Latest {rows.length} of {matching.length}
+            </span>
+            {matching.length > rows.length && (
+              <Button kind="outline" size="small" onClick={() => setShownCount((n) => n + PAGE)}>
+                Show {Math.min(PAGE, matching.length - rows.length)} more
+              </Button>
+            )}
           </div>
         )}
       </>
