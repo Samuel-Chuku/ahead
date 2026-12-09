@@ -58,8 +58,10 @@ declines it.
 4. **Agent** (`/agent`): every decision the underwriter made, with its features, terms or decline reasons, and a
    plain-language rationale.
 5. **Lend** (`/lend`): the pool's cash, money out on advances, fee income, and the share price above 1.00.
-6. **Simulator** (`/simulator`): "Try to break Ahead". 16 buttons (ask for an advance, try to cheat, the owner's
-   controls, over time). Each press runs the attempt on a practice chain in your tab and shows the answer as one
+6. **Simulator** (`/simulator`): "Try to break Ahead". Buttons for asking for an advance, the owner's controls and
+   time, plus five families of cheats that each open into sub-options (fake its sales: wash trading, buying from
+   itself, a few friends, one big buyer, tiny sales; misuse an offer; steal the agent's key; cheat on payments;
+   pretend to be the owner), every one hitting a different rule. Each press runs the attempt on a practice chain in your tab and shows the answer as one
    coloured card: an offer or acceptance, the agent declining and why, or the contract blocking it and why. It runs
    the real contract bytecode and the agent's real underwriting code; see [`REAL_VS_SIMULATED.md`](REAL_VS_SIMULATED.md).
 
@@ -234,7 +236,7 @@ A Next.js app in [`web/`](web) with a landing page and six app pages, all readin
 | `/merchants/<address>` | Anyone | Any shop's merchant page: the Advance Ticket (offer terms, or the open advance filling from real sales until Repaid), tier ladder, active days and the sales ledger. Read-only unless the connected wallet is that shop |
 | `/lend` | Lender | Pool cash, outstanding principal and share price; deposit and withdraw; the pool's ledger with every repayment split into principal and fee |
 | `/agent` | Anyone | The underwriter's public decision log: features, terms or decline reasons, the rationale, and the acceptance transaction |
-| `/simulator` | Anyone | "Try to break Ahead": 16 buttons, each running one attempt (ask, cheat, revoke, pause, wait) on an in-tab EVM with the real `AheadPool`/`AheadCheckout` bytecode and the agent's own `decide()`, feature maths and offer signing. Each answer is a card: offer, declined (with the reason) or blocked by the contract (with the rule). 10 safety invariants checked after every step. Nothing touches Aevum |
+| `/simulator` | Anyone | "Try to break Ahead": 30 tries, with the cheats grouped into five families of sub-options, each running one attempt (ask, cheat, revoke, pause, wait) on an in-tab EVM with the real `AheadPool`/`AheadCheckout` bytecode and the agent's own `decide()`, feature maths and offer signing. Each answer is a card: offer, declined (with the reason) or blocked by the contract (with the rule). 10 safety invariants checked after every step. Nothing touches Aevum |
 
 The home page (`/`) is the landing: it replays the Ahead loop on the Advance Ticket from the demo merchant's real
 sales on Aevum, sets out the research behind the product with every figure linked to its source, works through how

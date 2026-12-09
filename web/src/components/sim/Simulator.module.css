@@ -26,6 +26,36 @@
 .try:active { background: var(--ah-ink); color: var(--ah-ground); }
 .try:focus-visible { outline: 2px solid var(--ah-ink); outline-offset: 2px; }
 
+/* Cheat families: a row that opens to its sub-options */
+.family { border: var(--ah-bw) solid var(--ah-ink); border-radius: var(--ah-r-control); background: var(--ah-surface); overflow: hidden; }
+.familyHead {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: var(--ah-s3);
+  padding: var(--ah-s2) var(--ah-s4); font: inherit; text-align: left; color: var(--ah-ink);
+  background: transparent; border: 0; cursor: pointer;
+}
+.familyHead:hover { background: var(--ah-sunk); }
+.familyHead:focus-visible { outline: 2px solid var(--ah-ink); outline-offset: -2px; }
+.familyText { display: flex; flex-direction: column; gap: var(--ah-s1); min-width: 0; }
+.familyName { font-weight: var(--ah-weight-strong); }
+.familyBlurb { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); }
+.chevron { display: inline-flex; transition: transform var(--ah-dur, 120ms); }
+.family[data-open] .chevron { transform: rotate(180deg); }
+.subs { display: flex; flex-direction: column; gap: var(--ah-s1); padding: var(--ah-s2) var(--ah-s3) var(--ah-s3) var(--ah-s6); border-top: var(--ah-bw) dashed var(--ah-ink); background: var(--ah-ground); }
+.sub {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--ah-s3);
+  min-height: 40px; padding: var(--ah-s2) var(--ah-s3);
+  font: inherit; font-size: var(--ah-size-small); line-height: var(--ah-lh-small); text-align: left; color: var(--ah-ink);
+  background: var(--ah-surface); border: var(--ah-bw) solid var(--ah-ink); border-radius: var(--ah-r-control); cursor: pointer;
+}
+.sub:hover { background: var(--ah-sunk); }
+.sub:active { background: var(--ah-ink); color: var(--ah-ground); }
+.sub:focus-visible, .tryAll:focus-visible { outline: 2px solid var(--ah-ink); outline-offset: 2px; }
+.tryAll {
+  align-self: flex-start; margin-top: var(--ah-s1); padding: var(--ah-s1) var(--ah-s3);
+  font: inherit; font-size: var(--ah-size-small); font-weight: var(--ah-weight-strong); color: var(--ah-ink);
+  background: transparent; border: var(--ah-bw) dashed var(--ah-ink); border-radius: var(--ah-r-control); cursor: pointer;
+}
+
 /* Answers */
 .feed { display: flex; flex-direction: column; gap: var(--ah-s4); min-width: 0; }
 .feedHead { display: flex; justify-content: space-between; align-items: baseline; }

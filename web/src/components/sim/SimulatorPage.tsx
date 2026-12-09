@@ -8,9 +8,9 @@
  */
 import { useRef, useState } from "react";
 import { DeclinedChip, TierChip } from "@/components/ahead/Chip";
-import { ExternalGlyph } from "@/components/ahead/glyphs";
+import { ChevronGlyph, ExternalGlyph } from "@/components/ahead/glyphs";
 import { clock } from "@/lib/format";
-import { TRIES, TRY_GROUPS, type Try } from "@/sim/tries";
+import { TRIES, TRY_FAMILIES, TRY_GROUPS, type Try } from "@/sim/tries";
 import { answerOf, type Answer } from "./answer";
 import s from "./Simulator.module.css";
 import { useTries, type Run } from "./useTries";
@@ -42,14 +42,16 @@ export function SimulatorPage() {
           {TRY_GROUPS.map((g) => (
             <section key={g} className={s.group}>
               <h2 className="ah-label">{g}</h2>
-              {TRIES.filter((t) => t.group === g).map((t) => (
-                <button key={t.id} type="button" className={s.try} onClick={() => tryIt(t)}>
-                  <span>{t.label}</span>
-                  <span className="ah-glyph" aria-hidden="true">
-                    →
-                  </span>
-                </button>
-              ))}
+              {g === "Try to cheat"
+                ? TRY_FAMILIES.map((f) => <Family key={f.name} name={f.name} blurb={f.blurb} tries={TRIES.filter((t) => t.family === f.name)} onTry={tryIt} />)
+                : TRIES.filter((t) => t.group === g).map((t) => (
+                    <button key={t.id} type="button" className={s.try} onClick={() => tryIt(t)}>
+                      <span>{t.label}</span>
+                      <span className="ah-glyph" aria-hidden="true">
+                        →
+                      </span>
+                    </button>
+                  ))}
             </section>
           ))}
         </nav>
@@ -84,6 +86,41 @@ export function SimulatorPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+/** A family of cheats: one row that opens to its sub-options, each hitting a different rule. */
+function Family({ name, blurb, tries, onTry }: { name: string; blurb: string; tries: Try[]; onTry: (t: Try) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={s.family} data-open={open || undefined}>
+      <button type="button" className={s.familyHead} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className={s.familyText}>
+          <span className={s.familyName}>{name}</span>
+          <span className={s.familyBlurb}>
+            {blurb} {tries.length} ways.
+          </span>
+        </span>
+        <span className={s.chevron} aria-hidden="true">
+          <ChevronGlyph />
+        </span>
+      </button>
+      {open && (
+        <div className={s.subs}>
+          {tries.map((t) => (
+            <button key={t.id} type="button" className={s.sub} onClick={() => onTry(t)}>
+              <span>{t.label}</span>
+              <span className="ah-glyph" aria-hidden="true">
+                →
+              </span>
+            </button>
+          ))}
+          <button type="button" className={s.tryAll} onClick={() => tries.forEach(onTry)}>
+            Try all {tries.length}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

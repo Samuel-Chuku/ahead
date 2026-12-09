@@ -80,6 +80,10 @@ export interface ShopTrade {
   every?: number;
   /** Extra sales per day paid by buyers the shop funded itself. */
   washPerDay?: number;
+  /** Sales per day the shop pays to itself, from its own wallet. */
+  selfPerDay?: number;
+  /** One big buyer (buyer 0) pays this much every active day. */
+  whale?: bigint;
 }
 
 export interface Limits {
@@ -326,6 +330,7 @@ export class SimSession {
       const sh = c.shops[k];
       await this.must(sh.account, this.checkout, CHECKOUT, "registerMerchant", [sh.payout]);
       await this.must(sh.account, this.token, TOKEN, "approve", [this.pool, maxUint256]);
+      await this.must(sh.account, this.token, TOKEN, "approve", [this.checkout, maxUint256]);
       for (const w of c.washBuyers[k]) await this.must(w, this.token, TOKEN, "approve", [this.checkout, maxUint256]);
     }
     this.log({ action: -1, actor: "Shops", title: "Three shops registered on the checkout; 12 buyers funded", layer: "contract", code: "ok" });
@@ -371,6 +376,26 @@ export class SimSession {
                 t.n++;
                 t.wash++;
                 t.vol += Number(plan.amount);
+                t.held += r.holdback;
+              }
+            }
+            for (let j = 0; j < (plan.selfPerDay ?? 0); j++) {
+              // The shop buys from itself with its own wallet.
+              const sh = c.shops[k];
+              await this.must(sh.account, this.token, TOKEN, "mint", [sh.account, plan.amount]);
+              const r = await this.sale(k, sh.account, plan.amount);
+              if (r.ok) {
+                t.n++;
+                t.wash++;
+                t.vol += Number(plan.amount);
+                t.held += r.holdback;
+              }
+            }
+            if (plan.whale) {
+              const r = await this.sale(k, c.buyers[0]!, plan.whale);
+              if (r.ok) {
+                t.n++;
+                t.vol += Number(plan.whale);
                 t.held += r.holdback;
               }
             }

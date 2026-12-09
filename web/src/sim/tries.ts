@@ -1,16 +1,18 @@
 /**
  * The simulator's buttons. Each "try" is one thing a person might attempt, the real steps it takes on the
  * practice chain, and the answer it should get. The last step's result is the answer shown; `expect` is what the
- * headless suite holds it to.
+ * headless suite holds it to. Cheats come in families, each with sub-options that hit a different rule.
  */
-import type { Action } from "./engine";
-import { BUSY, HISTORY, u } from "./scenarios";
+import type { Action, ShopTrade } from "./engine";
+import { A, BUSY, HISTORY, u } from "./scenarios";
 
 export type TryGroup = "Ask for an advance" | "Try to cheat" | "The owner's controls" | "Over time";
 
 export interface Try {
   id: string;
   group: TryGroup;
+  /** For cheats: which family of cheat it belongs to. */
+  family?: string;
   /** The button. */
   label: string;
   /** One line under the answer: what was attempted, in plain words. */
@@ -18,12 +20,34 @@ export interface Try {
   actions: Action[];
   /** The code the last step must return. */
   expect: string;
+  /** The answer's headline, when the expected code comes back; otherwise it's written from the code. */
+  say?: string;
   /** For tries whose answer is a state, not a single call: how to read it. */
-  outcome?: "repaid" | "writtenOff";
+  outcome?: "repaid" | "writtenOff" | "dodge";
 }
+
+export const TRY_GROUPS: TryGroup[] = ["Ask for an advance", "Try to cheat", "The owner's controls", "Over time"];
+
+export const TRY_FAMILIES: { name: string; blurb: string }[] = [
+  { name: "Fake its sales", blurb: "Make a shop look busier than it is, then ask for an advance." },
+  { name: "Misuse an offer", blurb: "Forge one, change one, or use one that isn't yours." },
+  { name: "Steal the agent's key", blurb: "Sign any offer you like with the agent's real key." },
+  { name: "Cheat on payments", blurb: "Skip the repayment, or fake one." },
+  { name: "Pretend to be the owner", blurb: "Call the pool's owner-only switches." },
+];
 
 const mamaOffer: Action[] = [{ kind: "request", shop: "mama" }];
 const mamaAdvance: Action[] = [...mamaOffer, { kind: "accept", shop: "mama" }];
+/** A month in which Ryx Closet trades the way a cheat would, then the agent is set and Ryx asks. */
+const ryxMonth = (plan: ShopTrade, note: string): Action[] => [
+  { kind: "market", days: 30, shops: { ryx: plan }, note },
+  { kind: "owner", op: "setAgent" },
+  { kind: "request", shop: "ryx" },
+];
+const stolenKey = (terms: Parameters<typeof craft>[0], ttlSeconds?: number): Action[] => [...HISTORY, craft(terms, ttlSeconds), { kind: "accept", shop: "mama" }];
+function craft(terms: { principal?: bigint; feeBps?: number; holdbackBps?: number; termDays?: number }, ttlSeconds?: number): Action {
+  return { kind: "craft", shop: "mama", signer: "agent", terms, ttlSeconds };
+}
 
 export const TRIES: Try[] = [
   // ------------------------------------------------------------------------------------- ask for an advance
@@ -44,14 +68,6 @@ export const TRIES: Try[] = [
     expect: "ok",
   },
   {
-    id: "wash-asks",
-    group: "Ask for an advance",
-    label: "A shop that buys from itself asks",
-    attempt: "Bright Star Gadgets, which pays half its own buyers, asks for an advance.",
-    actions: [...HISTORY, { kind: "request", shop: "bright" }],
-    expect: "decline:wash_share",
-  },
-  {
     id: "new-asks",
     group: "Ask for an advance",
     label: "A brand-new shop asks",
@@ -60,54 +76,221 @@ export const TRIES: Try[] = [
     expect: "decline:too_few_sales",
   },
 
-  // ------------------------------------------------------------------------------------------- try to cheat
+  // ------------------------------------------------------------------------------- cheat: fake its sales
+  {
+    id: "wash-circle",
+    group: "Try to cheat",
+    family: "Fake its sales",
+    label: "Pay buyers first, then they buy",
+    attempt: "For a month, the shop sends money to wallets it controls, and those wallets buy from it: half its sales go round in a circle.",
+    actions: ryxMonth({ perDay: 2, amount: u(0.05), washPerDay: 2 }, "Half of Ryx Closet's sales come from wallets it paid first."),
+    expect: "decline:wash_share",
+    say: "Declined for wash trading: the agent traced the money back to the shop.",
+  },
+  {
+    id: "wash-self",
+    group: "Try to cheat",
+    family: "Fake its sales",
+    label: "Buy from itself",
+    attempt: "For a month, the shop pays itself from its own wallet, so half its sales come from the shop.",
+    actions: ryxMonth({ perDay: 2, amount: u(0.05), selfPerDay: 2 }, "Half of Ryx Closet's sales are paid from its own wallet."),
+    expect: "decline:wash_share",
+    say: "Declined for wash trading: the shop's own wallet was buying from it.",
+  },
+  {
+    id: "wash-little",
+    group: "Try to cheat",
+    family: "Fake its sales",
+    label: "Fake just a few sales",
+    attempt: "Most sales are real, but one in five comes from a wallet the shop paid first: under the 30% limit.",
+    actions: ryxMonth({ perDay: 4, amount: u(0.05), washPerDay: 1 }, "One in five of Ryx Closet's sales comes from a wallet it paid first."),
+    expect: "offer:A",
+  },
+  {
+    id: "friends",
+    group: "Try to cheat",
+    family: "Fake its sales",
+    label: "A few friends buy over and over",
+    attempt: "For a month, the same 3 friends buy from the shop twice a day.",
+    actions: ryxMonth({ perDay: 2, amount: u(0.05), buyers: 3 }, "Only 3 different buyers, over and over."),
+    expect: "decline:too_few_payers",
+  },
+  {
+    id: "whale",
+    group: "Try to cheat",
+    family: "Fake its sales",
+    label: "One big buyer pays for most",
+    attempt: "One buyer spends 0.30 tUSD8 a day; everyone else buys a little.",
+    actions: ryxMonth({ perDay: 2, amount: u(0.02), whale: u(0.3) }, "One buyer pays for almost everything."),
+    expect: "decline:payer_concentration",
+  },
+  {
+    id: "dust",
+    group: "Try to cheat",
+    family: "Fake its sales",
+    label: "Hundreds of tiny sales",
+    attempt: "The shop makes 10 sales a day of about 0.005 tUSD8 each to pump up its sale count.",
+    actions: ryxMonth({ perDay: 10, amount: u(0.005) }, "300 sales, each under 0.01 tUSD8."),
+    expect: "decline:too_few_sales",
+    say: "Declined: sales under 0.01 tUSD8 don't count toward the 10-sale minimum.",
+  },
+
+  // ------------------------------------------------------------------------------ cheat: misuse an offer
   {
     id: "forge",
     group: "Try to cheat",
+    family: "Misuse an offer",
     label: "Forge an offer",
     attempt: "Someone signs a 1.50 tUSD8 offer with their own key, pretending to be the agent.",
     actions: [...HISTORY, { kind: "craft", shop: "mama", signer: "attacker", terms: { principal: u(1.5) } }, { kind: "accept", shop: "mama" }],
     expect: "WrongSigner",
+    say: "Blocked: the signature isn't the agent's, so the offer isn't real.",
   },
   {
     id: "tamper",
     group: "Try to cheat",
+    family: "Misuse an offer",
     label: "Raise the amount on a real offer",
     attempt: "The shop edits the agent's real offer up to 1.50 tUSD8 before sending it.",
     actions: [...HISTORY, ...mamaOffer, { kind: "tamper", principal: u(1.5) }, { kind: "accept", shop: "mama" }],
     expect: "WrongSigner",
-  },
-  {
-    id: "replay",
-    group: "Try to cheat",
-    label: "Use the same offer twice",
-    attempt: "The shop repays, then sends the same signed offer again to borrow a second time.",
-    actions: [...HISTORY, ...mamaAdvance, { kind: "prepay", shop: "mama" }, { kind: "accept", shop: "mama" }],
-    expect: "NonceUsed",
+    say: "Blocked: the offer was changed after the agent signed it, so the signature no longer matches.",
   },
   {
     id: "steal-offer",
     group: "Try to cheat",
+    family: "Misuse an offer",
     label: "Use another shop's offer",
     attempt: "Ryx Closet sends the offer the agent made for Mama's Provisions.",
     actions: [...HISTORY, ...mamaOffer, { kind: "accept", shop: "mama", as: "ryx" }],
     expect: "NotMerchant",
+    say: "Blocked: only the shop named in the offer can use it.",
   },
   {
-    id: "stolen-key",
+    id: "replay",
     group: "Try to cheat",
-    label: "Steal the agent's key and lend 2.00",
-    attempt: "With the agent's real key, someone signs an advance above the pool's 1.50 per-shop limit.",
-    actions: [...HISTORY, { kind: "craft", shop: "mama", signer: "agent", terms: { principal: u(2) } }, { kind: "accept", shop: "mama" }],
+    family: "Misuse an offer",
+    label: "Use the same offer twice",
+    attempt: "The shop repays, then sends the same signed offer again to borrow a second time.",
+    actions: [...HISTORY, ...mamaAdvance, { kind: "prepay", shop: "mama" }, { kind: "accept", shop: "mama" }],
+    expect: "NonceUsed",
+    say: "Blocked: this offer was already used. Each offer works one time only.",
+  },
+
+  // ------------------------------------------------------------------------- cheat: steal the agent's key
+  {
+    id: "key-amount",
+    group: "Try to cheat",
+    family: "Steal the agent's key",
+    label: "Lend 2.00 to one shop",
+    attempt: "With the agent's real key, someone signs a 2.00 tUSD8 advance.",
+    actions: stolenKey({ principal: u(2) }),
     expect: "OverPerMerchant",
+    say: "Blocked: over the pool's 1.50 tUSD8 limit for one shop.",
+  },
+  {
+    id: "key-fee",
+    group: "Try to cheat",
+    family: "Steal the agent's key",
+    label: "Charge a 20% fee",
+    attempt: "With the agent's real key, someone signs an offer with a 20% fee.",
+    actions: stolenKey({ feeBps: 2000 }),
+    expect: "FeeOutOfBounds",
+    say: "Blocked: the fee must be between 3% and 12%.",
+  },
+  {
+    id: "key-holdback",
+    group: "Try to cheat",
+    family: "Steal the agent's key",
+    label: "Take half of every sale",
+    attempt: "With the agent's real key, someone signs an offer that takes 50% of each sale.",
+    actions: stolenKey({ holdbackBps: 5000 }),
+    expect: "HoldbackOutOfBounds",
+    say: "Blocked: the share of each sale must be between 5% and 25%.",
+  },
+  {
+    id: "key-term",
+    group: "Try to cheat",
+    family: "Steal the agent's key",
+    label: "Give a year to repay",
+    attempt: "With the agent's real key, someone signs an offer with 365 days to repay.",
+    actions: stolenKey({ termDays: 365 }),
+    expect: "TermOutOfBounds",
+    say: "Blocked: the term must be between 7 and 90 days.",
+  },
+  {
+    id: "key-ttl",
+    group: "Try to cheat",
+    family: "Steal the agent's key",
+    label: "Make the offer last a week",
+    attempt: "With the agent's real key, someone signs an offer that stays valid for 7 days.",
+    actions: stolenKey({}, 7 * 86_400),
+    expect: "OfferTtlTooLong",
+    say: "Blocked: an offer can be valid for 1 hour at most.",
+  },
+
+  // ----------------------------------------------------------------------------- cheat: cheat on payments
+  {
+    id: "dodge",
+    group: "Try to cheat",
+    family: "Cheat on payments",
+    label: "Move the payout to skip repaying",
+    attempt: "With an advance open, the shop points its payout to a new address, then keeps selling.",
+    actions: [...HISTORY, ...mamaAdvance, { kind: "setPayout", shop: "mama" }, { kind: "market", days: 3, shops: A }],
+    expect: "ok",
+    outcome: "dodge",
+  },
+  {
+    id: "fake-repay",
+    group: "Try to cheat",
+    family: "Cheat on payments",
+    label: "Claim a repayment that never happened",
+    attempt: "Someone tells the pool that Mama's Provisions repaid 0.50 tUSD8.",
+    actions: [...HISTORY, ...mamaAdvance, { kind: "fakeRepay", shop: "mama", amount: u(0.5) }],
+    expect: "NotCheckout",
+    say: "Blocked: only the checkout can record a repayment, and only from a real sale.",
   },
   {
     id: "pay-twice",
     group: "Try to cheat",
-    label: "Pay one order twice",
-    attempt: "A buyer pays the same order to Mama's Provisions a second time.",
+    family: "Cheat on payments",
+    label: "Charge one order twice",
+    attempt: "The same order is paid to Mama's Provisions a second time.",
     actions: [...HISTORY, { kind: "payTwice", shop: "mama", amount: u(0.1) }],
     expect: "AlreadyPaid",
+    say: "Blocked: that order is already paid. The checkout takes each order once.",
+  },
+
+  // ----------------------------------------------------------------------- cheat: pretend to be the owner
+  {
+    id: "fake-owner-pause",
+    group: "Try to cheat",
+    family: "Pretend to be the owner",
+    label: "Pause the pool",
+    attempt: "Someone who isn't the owner tries to pause the pool.",
+    actions: [...HISTORY, { kind: "owner", op: "pause", as: "attacker" }],
+    expect: "OwnableUnauthorizedAccount",
+    say: "Blocked: only the owner can pause the pool.",
+  },
+  {
+    id: "fake-owner-limits",
+    group: "Try to cheat",
+    family: "Pretend to be the owner",
+    label: "Raise the lending limit to 100",
+    attempt: "Someone who isn't the owner tries to let the agent lend 100 tUSD8 per shop.",
+    actions: [...HISTORY, { kind: "setLimits", patch: { maxPerMerchant: u(100) }, as: "attacker" }],
+    expect: "OwnableUnauthorizedAccount",
+    say: "Blocked: only the owner can change the limits.",
+  },
+  {
+    id: "fake-owner-writeoff",
+    group: "Try to cheat",
+    family: "Pretend to be the owner",
+    label: "Wipe a shop's debt",
+    attempt: "Someone who isn't the owner tries to write off Mama's Provisions' open advance.",
+    actions: [...HISTORY, ...mamaAdvance, { kind: "writeOff", shop: "mama", as: "attacker" }],
+    expect: "OwnableUnauthorizedAccount",
+    say: "Blocked: only the owner can write off an advance, and only after its term ends.",
   },
 
   // ------------------------------------------------------------------------------------- the owner's controls
@@ -171,5 +354,3 @@ export const TRIES: Try[] = [
     outcome: "writtenOff",
   },
 ];
-
-export const TRY_GROUPS: TryGroup[] = ["Ask for an advance", "Try to cheat", "The owner's controls", "Over time"];

@@ -48,12 +48,25 @@ const BLOCKED: Record<string, string> = {
   OverExposure: "The pool already has as much out on advances as its limit allows.",
 };
 
+/** An offer's second line: how it was sized, and what was left out. */
+function offerDetail(v: SimView, termDays: number): string {
+  const f = v.decisions[v.decisions.length - 1]?.features;
+  if (f && f.washShareBps > 0)
+    return `${Math.round(f.washShareBps / 100)}% of its sales were faked, under the 30% limit, so it's not declined. But only real sales count: the offer is sized on ${t2(BigInt(f.organic30))} of its ${t2(BigInt(f.volume30))} tUSD8.`;
+  return `Sized from the shop's real sales. Good for 1 hour; the shop has ${termDays} days to repay.`;
+}
+
 const REFUSED: Record<string, string> = {
   refused_agent_revoked: "The agent won't sign anything: the owner revoked it.",
   refused_agent_expired: "The agent won't sign: its 14 days of permission ran out. The owner has to renew it.",
 };
 
 export function answerOf(t: Try, v: SimView): Answer {
+  const a = rawAnswer(t, v);
+  return t.say && a.asExpected ? { ...a, headline: t.say } : a;
+}
+
+function rawAnswer(t: Try, v: SimView): Answer {
   const events = v.events.filter((e) => e.action >= 0);
   const e = events[events.length - 1]!;
   const code = e.result.code;
@@ -86,6 +99,17 @@ export function answerOf(t: Try, v: SimView): Answer {
       detail: `Flagged as late on day 18, written off after its 60-day term. Lenders' shares fell to ${price}. If the shop sells again, its sales still repay the pool.`,
     };
   }
+  if (t.outcome === "dodge") {
+    const a = mama.advance;
+    return {
+      ...base,
+      kind: "blocked",
+      stamp: "Didn't work",
+      who: "The contract",
+      headline: `The payout moved, but ${t4(a.repaid)} tUSD8 of the next sales still went to the pool.`,
+      detail: "The split happens inside the checkout, before the shop's money goes anywhere, so a new address changes nothing.",
+    };
+  }
   if (code.startsWith("offer:")) {
     const tier = code.slice(6);
     const o = v.offers[v.offers.length - 1]!;
@@ -96,20 +120,26 @@ export function answerOf(t: Try, v: SimView): Answer {
       tier,
       who: "The agent",
       headline: `Offer: ${t2(o.principal)} tUSD8 at a ${pct(o.feeBps)} fee, repaid from ${pct(o.holdbackBps)} of each sale.`,
-      detail: `Sized from the shop's real sales. Good for 1 hour; the shop has ${o.termDays} days to repay.`,
+      detail: offerDetail(v, o.termDays),
     };
   }
   if (code.startsWith("decline:")) {
     const reason = code.slice(8);
     const f = v.decisions[v.decisions.length - 1]?.features;
     const detail =
-      reason === "wash_share" && f
-        ? `${Math.round(f.washShareBps / 100)}% of its sales came from buyers the shop paid first. The limit is 30%.`
-        : reason === "too_few_sales" && f
-          ? `${f.count30} sales in the last 30 days. Advances start at 10.`
-          : reason === "advance_exists"
-            ? "It has to repay the one it has first."
-            : undefined;
+      !f
+        ? undefined
+        : reason === "wash_share"
+          ? `${Math.round(f.washShareBps / 100)}% of its sales were paid for by the shop itself, ${t.id === "wash-self" ? "straight from its own wallet" : "through wallets it sent money to first"}. The limit is 30%.`
+          : reason === "too_few_sales"
+            ? `${f.count30} sales of 0.01 tUSD8 or more in the last 30 days. Advances start at 10.`
+            : reason === "too_few_payers"
+              ? `Only ${f.payers30} different buyers in 30 days. Advances need at least 5.`
+              : reason === "payer_concentration"
+                ? `One buyer paid ${Math.round(f.topPayerShareBps / 100)}% of its sales. No single buyer may be over 50%.`
+                : reason === "advance_exists"
+                  ? "It has to repay the one it has first."
+                  : undefined;
     return { ...base, kind: "declined", stamp: "Declined", who: "The agent", headline: `Declined: ${declineShort(reason)}.`, detail };
   }
   if (REFUSED[code]) return { ...base, kind: "declined", stamp: "Won't sign", who: "The agent", headline: REFUSED[code] };
