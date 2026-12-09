@@ -1,0 +1,77 @@
+/* An open advance as a live bar (see LiveAdvance.tsx). Ink only: lime stays on the shop page's linked cells. */
+.live {
+  display: inline-flex;
+  align-items: stretch;
+  width: 320px;
+  max-width: 100%;
+  height: 24px;
+  border: var(--ah-bw) solid var(--ah-ink);
+  border-radius: var(--ah-r-chip);
+  overflow: hidden;
+  background: var(--ah-surface);
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  line-height: var(--ah-lh-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  padding: 0 var(--ah-s2);
+  background: var(--ah-sunk);
+  border-right: var(--ah-bw) solid var(--ah-ink);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+/* The status dot (8px, the one allowed circle), breathing while the advance is live. */
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--ah-ink); animation: ah-live-pulse 1600ms var(--ah-ease) infinite; }
+.track { position: relative; flex: 1 1 auto; display: flex; align-items: center; min-width: 0; }
+.fill {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+  color: var(--ah-on-slab);
+  background:
+    linear-gradient(-45deg,
+      color-mix(in srgb, var(--ah-on-slab) 14%, transparent) 25%, transparent 25%, transparent 50%,
+      color-mix(in srgb, var(--ah-on-slab) 14%, transparent) 50%, color-mix(in srgb, var(--ah-on-slab) 14%, transparent) 75%, transparent 75%)
+      0 0 / 16px 16px,
+    var(--ah-slab);
+  transition: width 1200ms var(--ah-ease);
+  animation: ah-live-stripes 800ms linear infinite;
+}
+/* A slow light pass along the fill, so the bar reads as live even when nothing new has come in. */
+.fill::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ah-on-slab) 20%, transparent), transparent);
+  animation: ah-live-sweep 2800ms var(--ah-ease) infinite;
+}
+.tickerIn, .tickerOut { position: relative; z-index: 1; padding: 0 var(--ah-s2); font-weight: var(--ah-weight-strong); white-space: nowrap; }
+.tickerIn { background: var(--ah-slab); }
+.tickerOut { color: var(--ah-ink); }
+
+/* Behind pace: hatched and still. */
+.live[data-late] .fill { background: var(--ah-tex-hatch), var(--ah-sunk); color: var(--ah-ink); animation: none; }
+.live[data-late] .fill::after, .live[data-late] .pulse { animation: none; }
+.live[data-late] .tickerIn { background: var(--ah-sunk); }
+
+@keyframes ah-live-stripes { to { background-position: 16px 0, 0 0; } }
+@keyframes ah-live-sweep { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+@keyframes ah-live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.24; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fill, .fill::after, .pulse { animation: none; transition: none; }
+}
+@media (max-width: 479.98px) {
+  .live { width: 100%; }
+}

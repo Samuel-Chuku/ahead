@@ -8,6 +8,7 @@ import type { Advance, FeaturesBody } from "@/lib/agent";
 import { back, bpsPercent, shortAddress, withUnit } from "@/lib/format";
 import { KNOWN_MERCHANTS, MAX_WASH_BPS } from "@/lib/merchant";
 import { useAdvance, useFeatures, useShops } from "@/lib/useAgent";
+import { LiveAdvance } from "./LiveAdvance";
 import s from "./Merchants.module.css";
 
 /** Wash share above which the agent declines (the policy's 30%). */
@@ -52,7 +53,7 @@ function Tags({ shop, body, st, yours }: { shop: Shop; body: FeaturesBody | unde
       ) : (
         <Chip variant="owed">Building history</Chip>
       )}
-      {st.open && <Chip>Advance open · {st.pct}% repaid</Chip>}
+      {st.open && <LiveAdvance pct={st.pct} advanceId={st.open.advanceId} late={st.open.status === "delinquent"} />}
       {shop.category && <span className={s.tag}>{shop.category}</span>}
       <span className={s.tag}>{shop.demo ? "Demo shop" : "Community shop"}</span>
     </div>
@@ -105,9 +106,6 @@ function YourShop({ shop }: { shop: Shop }) {
         <div className={s.progress}>
           <span className={s.progressText}>
             Advance #{st.open.advanceId}: {back(BigInt(st.open.repaid), "ledger")} of {withUnit(back(BigInt(st.open.owed), "ledger"))} back through sales
-          </span>
-          <span className={s.bar} aria-hidden="true">
-            <span className={s.barFill} style={{ width: `${st.pct}%` }} />
           </span>
         </div>
       )}

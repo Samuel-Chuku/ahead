@@ -78,11 +78,8 @@
 .yoursHead { display: flex; gap: var(--ah-s4); align-items: flex-start; }
 .yoursName { font-size: var(--ah-size-h2, var(--ah-size-h3)); line-height: var(--ah-lh-h2, var(--ah-lh-h3)); }
 .yours .stats { padding-top: var(--ah-s4); background: var(--ah-perf) top / 100% var(--ah-bw) no-repeat; }
-.progress { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: var(--ah-s4); align-items: center; }
+.progress { display: block; }
 .progressText { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
-/* A plain ink bar, not the meter: the lime cells and their transaction links live on the shop page. */
-.bar { height: 12px; border: var(--ah-bw) solid var(--ah-ink); border-radius: var(--ah-r-chip); overflow: hidden; }
-.barFill { display: block; height: 100%; background: var(--ah-ink); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--ah-s6); align-items: center; }
 .action { font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); text-underline-offset: 4px; }
 
