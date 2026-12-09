@@ -279,6 +279,16 @@ export class SimSession {
     return s;
   }
 
+  /**
+   * A follow-up: rebuilds the chain `base` ran to the end (same seed, same steps, so the same chain) and runs
+   * `extra` on top. Every follow-up starts from the answer itself, whatever was pressed before it.
+   */
+  static async branch(base: SessionData, extra: Action[]): Promise<SimSession> {
+    const s = await SimSession.start(base, Infinity);
+    for (const a of extra) await s.act(a);
+    return s;
+  }
+
   async runTo(n: number): Promise<void> {
     while (this.ran < Math.min(n, this.data.actions.length) && !this.halted) await this.step();
   }

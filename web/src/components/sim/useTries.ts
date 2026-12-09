@@ -2,8 +2,8 @@
 
 /**
  * Runs tries on the simulator worker, one at a time, in the order pressed. Each press builds a fresh practice
- * chain and runs the try's steps on the real contracts and the agent's code. The chain stays alive in the worker,
- * so the follow-up buttons under an answer carry on from where it ended.
+ * chain and runs the try's steps on the real contracts and the agent's code. Each follow-up button under an answer
+ * starts again from that answer, so the order they are pressed in never changes what they show.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SimRequest } from "@/sim/sim.worker";
@@ -79,7 +79,7 @@ export function useTries() {
     [enqueue],
   );
 
-  /** Runs a follow-up on the same chain as answer `key`; its result is added under that answer. */
+  /** Runs a follow-up from the chain answer `key` ended on; its result is added under that answer. */
   const follow = useCallback(
     (key: number, fu: FollowUp) => {
       let at = -1;

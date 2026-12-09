@@ -196,7 +196,7 @@ function Card({ run, t, onFollow }: { run: Run; t: Try; onFollow: (fu: FollowUp)
           )}
           {t.next && (
             <div className={s.nextButtons}>
-              <span className="ah-label">Now try</span>
+              <span className="ah-label" title="Each one starts from the answer above">Now try</span>
               {t.next.map((fu) => (
                 <button key={fu.label} type="button" className={s.nextBtn} disabled={run.status !== "done"} onClick={() => onFollow(fu)}>
                   {fu.label}

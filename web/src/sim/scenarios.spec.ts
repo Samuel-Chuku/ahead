@@ -45,11 +45,20 @@ describe("every follow-up button", () => {
   for (const t of TRIES)
     for (const fu of t.next ?? [])
       it(`${t.id} → ${fu.label}: answers ${fu.expect}`, async () => {
-        const s = await SimSession.start({ scenarioId: t.id, seed: 7, actions: t.actions }, Infinity);
-        for (const a of fu.actions) await s.act(a);
+        const s = await SimSession.branch({ scenarioId: t.id, seed: 7, actions: t.actions }, fu.actions);
         expect(s.violations).toEqual([]);
         expect(s.events[s.events.length - 1]!.result.code).toBe(fu.expect);
       });
+
+  it("a follow-up gives the same answer whatever was pressed before it (stolen key: normal offer, then revoke)", async () => {
+    const t = TRIES.find((x) => x.id === "key-amount")!;
+    const base = { scenarioId: t.id, seed: 7, actions: t.actions };
+    const [inside, revoked] = t.next!;
+    // Pressed in the order on the page: the first one opens an advance, which must not leak into the second.
+    await SimSession.branch(base, inside!.actions);
+    const s = await SimSession.branch(base, revoked!.actions);
+    expect(s.events[s.events.length - 1]!.result.code).toBe("AgentIsRevoked");
+  });
 });
 
 describe("reproducibility", () => {
