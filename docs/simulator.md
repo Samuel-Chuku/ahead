@@ -79,7 +79,7 @@ Each scenario lists its steps, the result code it expects at each step, and the 
 ## Where it lives
 
 - Engine: `web/src/sim/` (`chain.ts`, `engine.ts`, `world.ts`, `scenarios.ts`), run in a Web Worker (`sim.worker.ts`).
-- Page: `web/src/app/simulator`, `web/src/components/sim/`.
+- Page: `web/src/app/simulator`, `web/src/components/sim/`. One button per try (`web/src/sim/tries.ts`), each answer one coloured card (`answer.ts`). Simplified on 9 Dec: the earlier scenario/timeline cockpit was too much to take in.
 - Headless suite: `web/src/sim/scenarios.spec.ts`. Run it with `pnpm --filter agent test:sim`.
 - Bytecode: `node tools/export-sim-bytecode.mjs` after `forge build`.
 
@@ -97,13 +97,13 @@ Each scenario lists its steps, the result code it expects at each step, and the 
 - [~] Faults are selectable as actions (attacks, lenders withdrawing, the clock, owner moves). Infrastructure faults (RPC down, stale index) are not simulated: the simulator has no indexer.
 - [x] Every action returns a structured result: a code (the contract's custom error or the agent's code), a reason, the rule and the layer that decided it.
 - [x] Each attack expects its specific code, with a fresh nonce so it reaches the rule under test.
-- [x] After a revoke the attack controls stay live, and each attack returns what the contracts say.
-- [x] Sessions survive a reload: the URL holds the scenario and seed, and localStorage holds the actions, which are replayed.
+- [x] Revoke and pause are buttons, and the attempt after them returns the contract's own refusal.
+- [~] Each press is a fresh, seeded session, so nothing needs to survive a reload. Answers are not kept after one.
 - [x] Each scenario has an expected end state and a pass/fail verdict.
 - [n/a] pass^k: the agent here is deterministic code with no LLM in the loop.
 - [ ] Dry-run preview before a value-moving action: not built.
 - [~] Authority: the owner can narrow the limits (`setLimits`) and revoke with immediate effect. Ahead has no sub-delegation.
-- [x] The UI shows a timeline, live pool and shop state, the agent's authority, controls, invariants and the verdict.
-- [x] Reset, fork from any event, and export the log as JSON. There is no side-by-side compare view.
+- [~] The UI shows each answer (who answered, the verdict, the reason, the code and rule, whether the 10 invariants held) and its steps on request. Live balances and the invariant board were removed for simplicity.
+- [~] The engine supports stepping and replay (tested). The page has no fork, export or compare view.
 - [~] The suite runs headless (`test:sim`). There is no CI in this repo yet.
 - [x] `REAL_VS_SIMULATED.md` exists, and the page shows the legend.

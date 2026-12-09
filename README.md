@@ -58,10 +58,10 @@ declines it.
 4. **Agent** (`/agent`): every decision the underwriter made, with its features, terms or decline reasons, and a
    plain-language rationale.
 5. **Lend** (`/lend`): the pool's cash, money out on advances, fee income, and the share price above 1.00.
-6. **Simulator** (`/simulator`): every rule on a chain of its own in your tab. Pick one of 20 scenarios (happy
-   paths, declines, pool limits, attacks, revoke, pause, expiry, falling behind, a two-month run), press **Step** or
-   **Run to the end**, then act yourself as a shop, the owner or an attacker. It runs the real contract bytecode and
-   the agent's real underwriting code; see [`REAL_VS_SIMULATED.md`](REAL_VS_SIMULATED.md).
+6. **Simulator** (`/simulator`): "Try to break Ahead". 16 buttons (ask for an advance, try to cheat, the owner's
+   controls, over time). Each press runs the attempt on a practice chain in your tab and shows the answer as one
+   coloured card: an offer or acceptance, the agent declining and why, or the contract blocking it and why. It runs
+   the real contract bytecode and the agent's real underwriting code; see [`REAL_VS_SIMULATED.md`](REAL_VS_SIMULATED.md).
 
 ### In the browser, with a wallet
 
@@ -234,7 +234,7 @@ A Next.js app in [`web/`](web) with a landing page and six app pages, all readin
 | `/merchants/<address>` | Anyone | Any shop's merchant page: the Advance Ticket (offer terms, or the open advance filling from real sales until Repaid), tier ladder, active days and the sales ledger. Read-only unless the connected wallet is that shop |
 | `/lend` | Lender | Pool cash, outstanding principal and share price; deposit and withdraw; the pool's ledger with every repayment split into principal and fee |
 | `/agent` | Anyone | The underwriter's public decision log: features, terms or decline reasons, the rationale, and the acceptance transaction |
-| `/simulator` | Anyone | Every rule on an in-tab EVM: the real `AheadPool`/`AheadCheckout` bytecode and the agent's own `decide()`, feature maths and offer signing, with a seeded clock, buyers and keys. 20 scenarios with expected results and end states, 10 invariants checked after every step, actions as shop, owner or attacker, fork, reset and export. Nothing touches Aevum |
+| `/simulator` | Anyone | "Try to break Ahead": 16 buttons, each running one attempt (ask, cheat, revoke, pause, wait) on an in-tab EVM with the real `AheadPool`/`AheadCheckout` bytecode and the agent's own `decide()`, feature maths and offer signing. Each answer is a card: offer, declined (with the reason) or blocked by the contract (with the rule). 10 safety invariants checked after every step. Nothing touches Aevum |
 
 The home page (`/`) is the landing: it replays the Ahead loop on the Advance Ticket from the demo merchant's real
 sales on Aevum, sets out the research behind the product with every figure linked to its source, works through how
@@ -440,7 +440,7 @@ pnpm --filter web dev
 | Contracts on a fork of Aevum | `make test-fork` | Against the real tUSD8 and its EIP-3009 |
 | Agent, unit and local chain | `pnpm --filter agent test` | 125 tests: indexer (chunking, resume, reorg margin, breaker), features, policy, signing, rationale checks, API auth and limits, demo scripts on anvil |
 | Web | `pnpm --filter web test` | 47 tests: amount formatting, the Advance Ticket and repayment meter, merchant and shop data, pool and share-price maths, explorer links, the landing replay |
-| Simulator | `pnpm --filter agent test:sim` | All 20 simulator scenarios (every expected code and end state), byte-for-byte reproducibility from a seed, stepping equals running straight through, and a random sweep of 40 seeds × 30 actions with all 10 invariants checked after every step |
+| Simulator | `pnpm --filter agent test:sim` | Every button on the page gives its expected answer; 20 longer scenarios (expected codes and end states); byte-for-byte reproducibility from a seed; and a random sweep of 40 seeds × 30 actions with all 10 invariants checked after every step |
 | Agent end to end on a fork | `pnpm --filter agent test:fork` | The real agent stack: 8 days of sales, a tier A offer for merchant-good, merchant-wash declined for wash trading, the offer accepted on-chain and repaid through sales, and the decision log, offers table and chain all agreeing |
 
 Every rule was checked by breaking it on purpose and confirming a test fails.

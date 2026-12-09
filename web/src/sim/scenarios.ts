@@ -27,10 +27,10 @@ export interface Scenario {
   end: (s: Snapshot) => EndCheck[];
 }
 
-const u = (x: number) => BigInt(Math.round(x * 1_000_000));
-const A = { mama: { perDay: 2, amount: u(0.05) } } as const;
+export const u = (x: number) => BigInt(Math.round(x * 1_000_000));
+export const A = { mama: { perDay: 2, amount: u(0.05) } } as const;
 /** 30 days of trading before anything else: Mama's busy, Bright Star half self-funded, Ryx barely started. */
-const HISTORY: Action[] = [
+export const HISTORY: Action[] = [
   {
     kind: "market",
     days: 30,
@@ -40,9 +40,9 @@ const HISTORY: Action[] = [
   { kind: "owner", op: "setAgent", expect: "ok", note: "The owner gives the agent its 14 days of signing permission." },
 ];
 /** Ryx Closet with enough sales for Tier C. */
-const RYX_C: Action = { kind: "market", days: 6, shops: { ryx: { perDay: 2, amount: u(0.05) } }, note: "Ryx Closet sells twice a day for 6 days." };
+export const RYX_C: Action = { kind: "market", days: 6, shops: { ryx: { perDay: 2, amount: u(0.05) } }, note: "Ryx Closet sells twice a day for 6 days." };
 /** Sales busy enough to repay a Tier A advance inside a few weeks. */
-const BUSY: Action = { kind: "market", days: 20, shops: { mama: { perDay: 4, amount: u(0.1) } }, note: "Mama's sells more: 4 sales a day." };
+export const BUSY: Action = { kind: "market", days: 20, shops: { mama: { perDay: 4, amount: u(0.1) } }, note: "Mama's sells more: 4 sales a day." };
 
 const STATUS = ["None", "Active", "Repaid", "Delinquent", "Written off"];
 const status = (s: Snapshot, k: ShopKey, want: number, name = `${s.shops[k].name} advance`): EndCheck => ({

@@ -1,0 +1,135 @@
+/**
+ * One try's result, read into a single answer: who answered (the agent or the contract), the verdict, and a
+ * short reason in plain words. Everything here comes from the run's real events and state.
+ */
+import { declineShort } from "@/lib/merchant";
+import type { Try } from "@/sim/tries";
+import type { SimView } from "@/sim/view";
+import { CODE_COPY } from "@/sim/world";
+
+export type AnswerKind = "offer" | "accepted" | "repaid" | "declined" | "blocked" | "lost";
+
+export interface Answer {
+  kind: AnswerKind;
+  /** The stamp: "Offer · Tier A", "Declined", "Blocked", "Accepted", "Repaid", "Written off". */
+  stamp: string;
+  tier?: string;
+  who: "The agent" | "The contract";
+  headline: string;
+  detail?: string;
+  code: string;
+  rule?: string;
+  /** Matches what the try expects (it always should; shown if not). */
+  asExpected: boolean;
+  safe: boolean;
+}
+
+const t2 = (raw: bigint) => (Number(raw) / 1e6).toFixed(2);
+const t4 = (raw: bigint) => (Number(raw) / 1e6).toFixed(4);
+const pct = (bps: number) => `${bps / 100}%`;
+
+/** Plain, short words for each refusal code: the answer's headline. */
+const BLOCKED: Record<string, string> = {
+  WrongSigner: "The signature isn't the agent's, so the offer isn't real.",
+  NonceUsed: "This offer was already used once. Each offer works one time only.",
+  NotMerchant: "Only the shop named in the offer can use it.",
+  OverPerMerchant: "Over the pool's limit of 1.50 tUSD8 for one shop. Even the agent's own key can't sign past it.",
+  FeeOutOfBounds: "The fee is outside the pool's 3–12% range. Even the agent's own key can't change that.",
+  AlreadyPaid: "That order is already paid. The checkout takes each order once.",
+  NotCheckout: "Only the checkout can record a repayment, and only from a real sale.",
+  OwnableUnauthorizedAccount: "Only the pool's owner can pause it.",
+  AgentIsRevoked: "The owner revoked the agent, so nothing it signed can be used.",
+  EnforcedPause: "The pool is paused. No new advances until the owner resumes it.",
+  OverDailyCap: "The first shop used up today's lending cap. The second offer waits for tomorrow.",
+  OfferExpired: "The offer was only good for 1 hour.",
+  TooEarly: "Too early. A shop gets 7 days of grace before it can be flagged as late.",
+  AdvanceExists: "This shop already has an advance open.",
+  InsufficientLiquidity: "The pool doesn't have that much cash idle.",
+  OverExposure: "The pool already has as much out on advances as its limit allows.",
+};
+
+const REFUSED: Record<string, string> = {
+  refused_agent_revoked: "The agent won't sign anything: the owner revoked it.",
+  refused_agent_expired: "The agent won't sign: its 14 days of permission ran out. The owner has to renew it.",
+};
+
+export function answerOf(t: Try, v: SimView): Answer {
+  const events = v.events.filter((e) => e.action >= 0);
+  const e = events[events.length - 1]!;
+  const code = e.result.code;
+  const safe = v.violations.length === 0;
+  const base = { code, rule: e.result.check?.replace(/^\d+ · /, ""), asExpected: code === t.expect, safe };
+  const mama = v.snapshot.shops.mama;
+
+  if (t.outcome === "repaid") {
+    const a = mama.advance;
+    const price = (Number(v.snapshot.pool.totalAssets) / Number(v.snapshot.pool.totalShares || 1n)).toFixed(4);
+    return {
+      ...base,
+      kind: a.status === 2 ? "repaid" : "blocked",
+      stamp: a.status === 2 ? "Repaid" : "Still owed",
+      tier: "A",
+      who: "The contract",
+      headline: a.status === 2 ? `Repaid in full: ${t4(a.repaid)} tUSD8, the advance plus its fee.` : `${t4(mama.remaining)} tUSD8 still owed.`,
+      detail: `${pct(a.holdbackBps)} of every sale went back to the pool automatically. Lenders' shares are now worth ${price} each.`,
+    };
+  }
+  if (t.outcome === "writtenOff") {
+    const a = mama.advance;
+    const price = (Number(v.snapshot.pool.totalAssets) / Number(v.snapshot.pool.totalShares || 1n)).toFixed(4);
+    return {
+      ...base,
+      kind: "lost",
+      stamp: "Written off",
+      who: "The contract",
+      headline: `Written off: ${t4(a.principal - a.principalRepaid)} tUSD8 of the advance was lost.`,
+      detail: `Flagged as late on day 18, written off after its 60-day term. Lenders' shares fell to ${price}. If the shop sells again, its sales still repay the pool.`,
+    };
+  }
+  if (code.startsWith("offer:")) {
+    const tier = code.slice(6);
+    const o = v.offers[v.offers.length - 1]!;
+    return {
+      ...base,
+      kind: "offer",
+      stamp: `Offer · Tier ${tier}`,
+      tier,
+      who: "The agent",
+      headline: `Offer: ${t2(o.principal)} tUSD8 at a ${pct(o.feeBps)} fee, repaid from ${pct(o.holdbackBps)} of each sale.`,
+      detail: `Sized from the shop's real sales. Good for 1 hour; the shop has ${o.termDays} days to repay.`,
+    };
+  }
+  if (code.startsWith("decline:")) {
+    const reason = code.slice(8);
+    const f = v.decisions[v.decisions.length - 1]?.features;
+    const detail =
+      reason === "wash_share" && f
+        ? `${Math.round(f.washShareBps / 100)}% of its sales came from buyers the shop paid first. The limit is 30%.`
+        : reason === "too_few_sales" && f
+          ? `${f.count30} sales in the last 30 days. Advances start at 10.`
+          : reason === "advance_exists"
+            ? "It has to repay the one it has first."
+            : undefined;
+    return { ...base, kind: "declined", stamp: "Declined", who: "The agent", headline: `Declined: ${declineShort(reason)}.`, detail };
+  }
+  if (REFUSED[code]) return { ...base, kind: "declined", stamp: "Won't sign", who: "The agent", headline: REFUSED[code] };
+  if (code === "ok") {
+    const accept = e.title.includes("submits offer");
+    return {
+      ...base,
+      kind: "accepted",
+      stamp: accept ? "Accepted" : "Went through",
+      tier: "A",
+      who: "The contract",
+      headline: accept ? `Accepted: ${e.detail ?? "the advance was paid out."}` : `Went through. ${e.detail ?? ""}`.trim(),
+      detail: accept ? "From now on a share of each sale repays it, automatically." : "Repayments never stop, so lenders are paid back even while the pool is paused.",
+    };
+  }
+  return {
+    ...base,
+    kind: "blocked",
+    stamp: "Blocked",
+    who: "The contract",
+    headline: BLOCKED[code] ?? CODE_COPY[code]?.reason ?? code,
+  };
+}

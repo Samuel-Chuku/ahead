@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { SimSession, toJson, type Action } from "./engine";
 import { SCENARIOS } from "./scenarios";
+import { TRIES } from "./tries";
 import { Rng, SHOP_KEYS } from "./world";
 
 async function run(id: string, seed?: number) {
@@ -23,6 +24,19 @@ describe("every scenario", () => {
       expect(missed).toEqual([]);
       expect(s.events.filter((e) => e.expected).length).toBe(sc.actions.filter((a) => a.expect !== undefined).length);
       expect(sc.end(snap).filter((c) => !c.ok)).toEqual([]);
+    });
+  }
+});
+
+describe("every button on the page", () => {
+  for (const t of TRIES) {
+    it(`${t.id}: answers ${t.expect}`, async () => {
+      const s = await SimSession.start({ scenarioId: t.id, seed: 7, actions: t.actions }, Infinity);
+      expect(s.violations).toEqual([]);
+      expect(s.events[s.events.length - 1]!.result.code).toBe(t.expect);
+      const snap = await s.snapshot();
+      if (t.outcome === "repaid") expect(snap.shops.mama.advance.status).toBe(2);
+      if (t.outcome === "writtenOff") expect(snap.shops.mama.advance.status).toBe(4);
     });
   }
 });
