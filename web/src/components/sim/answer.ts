@@ -3,7 +3,7 @@
  * short reason in plain words. Everything here comes from the run's real events and state.
  */
 import { declineShort } from "@/lib/merchant";
-import type { Try } from "@/sim/tries";
+import type { FollowUp, Try } from "@/sim/tries";
 import type { SimView } from "@/sim/view";
 import { CODE_COPY } from "@/sim/world";
 
@@ -37,9 +37,9 @@ const BLOCKED: Record<string, string> = {
   FeeOutOfBounds: "The fee is outside the pool's 3–12% range. Even the agent's own key can't change that.",
   AlreadyPaid: "That order is already paid. The checkout takes each order once.",
   NotCheckout: "Only the checkout can record a repayment, and only from a real sale.",
-  OwnableUnauthorizedAccount: "Only the pool's owner can pause it.",
-  AgentIsRevoked: "The owner revoked the agent, so nothing it signed can be used.",
-  EnforcedPause: "The pool is paused. No new advances until the owner resumes it.",
+  OwnableUnauthorizedAccount: "Only the pool's owner can do that.",
+  AgentIsRevoked: "The pool's owner revoked the agent, so nothing it signed can be used.",
+  EnforcedPause: "The pool's owner paused it. No new advances or deposits until it resumes. Repayments and withdrawals keep working.",
   OverDailyCap: "The first shop used up today's lending cap. The second offer waits for tomorrow.",
   OfferExpired: "The offer was only good for 1 hour.",
   TooEarly: "Too early. A shop gets 7 days of grace before it can be flagged as late.",
@@ -47,6 +47,12 @@ const BLOCKED: Record<string, string> = {
   InsufficientLiquidity: "The pool doesn't have that much cash idle.",
   OverExposure: "The pool already has as much out on advances as its limit allows.",
 };
+
+/** The answer to a follow-up: read like any answer, with the follow-up's own sentence when it comes out as expected. */
+export function followAnswerOf(fu: FollowUp, v: SimView): Answer {
+  const a = rawAnswer({ id: "follow", group: "Try to cheat", label: fu.label, attempt: "", actions: [], expect: fu.expect }, v);
+  return a.asExpected ? { ...a, headline: fu.say, detail: undefined } : { ...a, detail: undefined };
+}
 
 /** An offer's second line: how it was sized, and what was left out. */
 function offerDetail(v: SimView, termDays: number): string {
@@ -57,8 +63,8 @@ function offerDetail(v: SimView, termDays: number): string {
 }
 
 const REFUSED: Record<string, string> = {
-  refused_agent_revoked: "The agent won't sign anything: the owner revoked it.",
-  refused_agent_expired: "The agent won't sign: its 14 days of permission ran out. The owner has to renew it.",
+  refused_agent_revoked: "The agent won't sign anything: the pool's owner revoked it.",
+  refused_agent_expired: "The agent won't sign: its 14 days of permission ran out. The pool's owner has to renew it.",
 };
 
 export function answerOf(t: Try, v: SimView): Answer {

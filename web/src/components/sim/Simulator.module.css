@@ -11,6 +11,11 @@
 
 .layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: var(--ah-s8); align-items: start; }
 
+/* Who's who */
+.who4 { margin: var(--ah-s4) 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--ah-s3); }
+.who4 > div { display: flex; flex-direction: column; gap: var(--ah-s1); padding: var(--ah-s3) var(--ah-s4); background: var(--ah-sunk); border-radius: var(--ah-r-inner); }
+.who4 dd { margin: 0; font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); }
+
 /* Buttons */
 .buttons { display: flex; flex-direction: column; gap: var(--ah-s6); position: sticky; top: var(--ah-s6); }
 .group { display: flex; flex-direction: column; gap: var(--ah-s2); }
@@ -101,6 +106,33 @@
 .stepWho { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stepCode:not([data-ok]) { font-weight: var(--ah-weight-strong); opacity: 1; }
 
+/* Follow-ups: buttons under an answer that carry on with the same chain, and their results */
+.next { display: flex; flex-direction: column; gap: var(--ah-s3); margin-top: var(--ah-s2); padding-top: var(--ah-s3); border-top: var(--ah-bw) dashed color-mix(in srgb, currentColor 30%, transparent); }
+.nextButtons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ah-s2); }
+.nextButtons :global(.ah-label) { margin-right: var(--ah-s1); }
+.nextBtn {
+  min-height: 32px; padding: var(--ah-s1) var(--ah-s3);
+  font: inherit; font-size: var(--ah-size-small); line-height: var(--ah-lh-small); font-weight: var(--ah-weight-strong);
+  color: inherit; background: transparent; border: var(--ah-bw) solid currentColor; border-radius: var(--ah-r-control); cursor: pointer;
+}
+.nextBtn:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.nextBtn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.nextBtn:disabled { opacity: 0.5; cursor: progress; }
+.follows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ah-s2); }
+.follow {
+  display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: var(--ah-s3); align-items: start;
+  padding: var(--ah-s2) var(--ah-s3); border-radius: var(--ah-r-control);
+  background: var(--ah-surface); color: var(--ah-ink); border-left: 4px solid var(--ah-ink);
+  font-size: var(--ah-size-small); line-height: var(--ah-lh-small);
+}
+.follow[data-kind="offer"], .follow[data-kind="accepted"], .follow[data-kind="repaid"] { border-left-color: var(--tier, var(--ah-tier-a)); }
+.follow[data-kind="declined"] { border-left-color: var(--ah-decline); }
+.follow[data-kind="running"] { border-left-style: dashed; color: var(--ah-ink-2); }
+.followLabel { font-weight: var(--ah-weight-strong); }
+.followAnswer { display: flex; align-items: flex-start; gap: var(--ah-s2); flex-wrap: wrap; }
+.followAnswer > span:first-child { flex: none; }
+.followCode { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-label); line-height: var(--ah-lh-label); color: var(--ah-ink-2); }
+
 /* The contract's refusal stamp: hatch swatch, words on a plain fill (textures never behind text). */
 .blockedChip {
   display: inline-flex; align-items: center; gap: var(--ah-s2);
@@ -115,7 +147,11 @@
 .foot { margin-top: var(--ah-s2); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); max-width: 72ch; }
 .foot a { color: var(--ah-ink); }
 
+@media (max-width: 1200px) {
+  .who4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 960px) {
+  .follow { grid-template-columns: minmax(0, 1fr); gap: var(--ah-s1); }
   .page { padding: var(--ah-s4); gap: var(--ah-s6); }
   .layout { grid-template-columns: minmax(0, 1fr); }
   .buttons { position: static; }

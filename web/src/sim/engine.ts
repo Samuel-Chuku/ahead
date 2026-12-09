@@ -272,7 +272,8 @@ export class SimSession {
 
   /** Creates the world (contracts, lenders, shops, buyers) and runs the first `upTo` actions. */
   static async start(data: SessionData, upTo = 0): Promise<SimSession> {
-    const s = new SimSession(data, await SimChain.create(SIM_START));
+    // Own copy of the actions: act() inserts into it, and the caller's list must stay as it was.
+    const s = new SimSession({ ...data, actions: [...data.actions] }, await SimChain.create(SIM_START));
     await s.setup();
     await s.runTo(upTo);
     return s;

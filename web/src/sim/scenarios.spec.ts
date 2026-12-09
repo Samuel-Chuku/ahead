@@ -41,6 +41,17 @@ describe("every button on the page", () => {
   }
 });
 
+describe("every follow-up button", () => {
+  for (const t of TRIES)
+    for (const fu of t.next ?? [])
+      it(`${t.id} → ${fu.label}: answers ${fu.expect}`, async () => {
+        const s = await SimSession.start({ scenarioId: t.id, seed: 7, actions: t.actions }, Infinity);
+        for (const a of fu.actions) await s.act(a);
+        expect(s.violations).toEqual([]);
+        expect(s.events[s.events.length - 1]!.result.code).toBe(fu.expect);
+      });
+});
+
 describe("reproducibility", () => {
   it("the same seed gives the same event log, byte for byte", async () => {
     const a = await run("two-months");

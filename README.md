@@ -61,7 +61,10 @@ declines it.
 6. **Simulator** (`/simulator`): "Try to break Ahead". Buttons for asking for an advance, the owner's controls and
    time, plus five families of cheats that each open into sub-options (fake its sales: wash trading, buying from
    itself, a few friends, one big buyer, tiny sales; misuse an offer; steal the agent's key; cheat on payments;
-   pretend to be the owner), every one hitting a different rule. Each press runs the attempt on a practice chain in your tab and shows the answer as one
+   pretend to be the owner), every one hitting a different rule. Under each answer, **Now try** buttons carry on
+   with the same practice chain to test what the answer claims: while paused, a lender withdraws (works), deposits
+   (blocked) and sales still repay; after a write-off, the shop's sales still repay the pool and the agent never
+   lends to it again. A *Who's who* box explains the shops, lenders, agent, pool owner and contract. Each press runs the attempt on a practice chain in your tab and shows the answer as one
    coloured card: an offer or acceptance, the agent declining and why, or the contract blocking it and why. It runs
    the real contract bytecode and the agent's real underwriting code; see [`REAL_VS_SIMULATED.md`](REAL_VS_SIMULATED.md).
 
