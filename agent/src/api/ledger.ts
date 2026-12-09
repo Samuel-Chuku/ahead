@@ -80,6 +80,20 @@ export interface PoolRow extends TxRef {
   /** For a repayment: the part that returned principal and the part that is the pool's fee income. */
   principalPart: string | null;
   feePart: string | null;
+  /**
+   * For a repayment made by a sale: that sale (the checkout's Paid in the same transaction). Its `holdback` went
+   * to the pool and `amount − holdback` to the shop. Null for any other row, and for a prepayment.
+   */
+  sale: SaleRef | null;
+}
+
+export interface SaleRef {
+  orderId: string;
+  payer: string;
+  /** Raw 6-decimal units the buyer paid. */
+  amount: string;
+  /** The part of it that went to the pool. */
+  holdback: string;
 }
 
 export interface PoolActivity {
@@ -105,6 +119,9 @@ interface EventRow {
   block_time: number;
   args_json: string;
   order_id: string | null;
+  sale_payer?: string | null;
+  sale_amount?: string | null;
+  sale_holdback?: string | null;
 }
 
 const ref = (r: EventRow): TxRef => ({ txHash: r.tx_hash, blockNumber: r.block_number, blockTime: r.block_time, logIndex: r.log_index });
@@ -241,10 +258,15 @@ export class Ledger {
    */
   async pool(asOfBlock: number, limit: number): Promise<PoolActivity> {
     const events = await this.store.query<EventRow>(
-      `SELECT event, tx_hash, log_index, block_number, block_time, args_json, NULL AS order_id
-         FROM ahead_events
-        WHERE contract = 'pool' AND event IN ('Deposit', 'Withdraw', 'OfferAccepted', 'Repaid') AND block_number <= ?
-        ORDER BY block_number, log_index`,
+      // A repayment's sale is the first Paid after it in the same transaction (the pool emits Repaid before the
+      // checkout emits Paid). A prepayment has none.
+      `SELECT e.event, e.tx_hash, e.log_index, e.block_number, e.block_time, e.args_json,
+              s.order_id, s.payer AS sale_payer, s.amount AS sale_amount, s.holdback AS sale_holdback
+         FROM ahead_events e
+         LEFT JOIN sales s ON e.event = 'Repaid' AND s.tx_hash = e.tx_hash
+              AND s.log_index = (SELECT MIN(x.log_index) FROM sales x WHERE x.tx_hash = e.tx_hash AND x.log_index > e.log_index)
+        WHERE e.contract = 'pool' AND e.event IN ('Deposit', 'Withdraw', 'OfferAccepted', 'Repaid') AND e.block_number <= ?
+        ORDER BY e.block_number, e.log_index`,
       [asOfBlock],
     );
     const advances = new Map<string, { merchant: string; principal: bigint; owed: bigint; principalRepaid: bigint }>();
@@ -252,7 +274,7 @@ export class Ledger {
     const rows: PoolRow[] = [];
     for (const e of events) {
       const a = JSON.parse(e.args_json) as Record<string, string>;
-      const base = { ...ref(e), advanceId: null, principalPart: null, feePart: null };
+      const base = { ...ref(e), advanceId: null, principalPart: null, feePart: null, sale: null };
       if (e.event === "Deposit") {
         t.deposited += BigInt(a.assets!);
         rows.push({ ...base, kind: "deposit", amount: a.assets!, account: a.lender! });
@@ -281,6 +303,7 @@ export class Ledger {
           advanceId: String(a.advanceId),
           principalPart: principalPart.toString(),
           feePart: (amount - principalPart).toString(),
+          sale: e.order_id ? { orderId: e.order_id, payer: e.sale_payer!, amount: e.sale_amount!, holdback: e.sale_holdback! } : null,
         });
       }
     }

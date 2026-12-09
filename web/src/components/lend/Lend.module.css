@@ -98,3 +98,37 @@
   .stats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .totals, .position { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ===== Repayment → sale tree (opened from a row's fee chip) ===== */
+.feeBtn {
+  display: inline-flex; align-items: center; gap: var(--ah-s1); padding: 0; border: 0; background: transparent; color: var(--ah-ink); cursor: pointer; font: inherit;
+  border-radius: var(--ah-r-chip);
+}
+.feeBtn:focus-visible { outline: 2px solid var(--ah-ink); outline-offset: 2px; }
+.feeChevron { display: inline-flex; width: 16px; height: 16px; color: var(--ah-ink-2); transition: transform var(--ah-fast) var(--ah-ease); }
+.feeBtn[aria-expanded="true"] .feeChevron { transform: rotate(180deg); }
+.tree {
+  margin: var(--ah-s2) 0 var(--ah-s3) 96px; padding: var(--ah-s3) var(--ah-s4);
+  border: var(--ah-bw) solid var(--ah-ink); border-radius: var(--ah-r-inner); background: var(--ah-surface);
+}
+.branches { list-style: none; margin: 0; padding: 0 0 0 calc(var(--ah-s4) + var(--ah-s2)); }
+.branches > li { position: relative; padding-top: var(--ah-s2); }
+/* The tree's lines: a vertical rule down each list and a short arm into each node. */
+.branches > li::before { content: ""; position: absolute; left: -12px; top: 0; bottom: 0; border-left: var(--ah-bw) solid var(--ah-ink); }
+.branches > li:last-child::before { bottom: auto; height: 24px; }
+.branches > li::after { content: ""; position: absolute; left: -12px; top: 24px; width: 8px; border-top: var(--ah-bw) solid var(--ah-ink); }
+.node { display: grid; grid-template-columns: minmax(0, 168px) 88px minmax(0, 1fr); gap: var(--ah-s3); align-items: center; min-height: 32px; }
+.nodeAmount {
+  justify-self: start; padding: 0 var(--ah-s1);
+  font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong);
+  font-size: var(--ah-size-small); line-height: var(--ah-lh-small); font-variant-numeric: tabular-nums; white-space: nowrap;
+  border: var(--ah-bw) solid transparent; border-radius: var(--ah-r-chip);
+}
+.nodeRepaid { background: var(--ah-accent); border-color: var(--ah-accent-edge); color: var(--ah-on-accent); }
+.nodeNote { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); min-width: 0; }
+.addr { font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-size: var(--ah-size-label); }
+@media (max-width: 959.98px) {
+  .tree { margin-left: 0; padding: var(--ah-s3); }
+  .node { grid-template-columns: minmax(0, 1fr) auto; }
+  .nodeNote { grid-column: 1 / -1; }
+}

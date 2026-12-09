@@ -4,11 +4,13 @@ import { useState } from "react";
 import { Button } from "@/components/ahead/Button";
 import { Chip } from "@/components/ahead/Chip";
 import { TxRef } from "@/components/ahead/TxRef";
+import { ChevronGlyph } from "@/components/ahead/glyphs";
 import { Empty, Loading, Panel, RegionError } from "@/components/merchant/Region";
 import m from "@/components/merchant/Merchant.module.css";
 import { back, clock, exact, shortAddress, weekdayDayMonth, withUnit } from "@/lib/format";
 import { usePoolLedger, useShopName } from "@/lib/useAgent";
 import s from "./Lend.module.css";
+import { SaleTree } from "./SaleTree";
 
 const day = (t: number) => Math.floor(t / 86_400);
 /** Repayments shown at first, and how many more each "Show more" adds. */
@@ -23,6 +25,8 @@ export function RepaidPanel({ index }: { index: string }) {
   const q = usePoolLedger();
   const [shop, setShop] = useState<string>("all");
   const [shownCount, setShownCount] = useState(FIRST);
+  /** The repayment whose sale tree is open, by `txHash:logIndex`. */
+  const [open, setOpen] = useState<string | null>(null);
 
   let body;
   if (q.isPending) body = <Loading heights={[48, 48, 48, 48]} />;
@@ -88,8 +92,13 @@ export function RepaidPanel({ index }: { index: string }) {
           <div className={m.rows}>
             {rows.map((r, i) => {
               const fee = BigInt(r.feePart ?? "0");
+              const key = `${r.txHash}:${r.logIndex}`;
+              const isOpen = open === key;
+              const treeId = `sale-tree-${i}`;
+              const chip =
+                fee >= 100n ? <Chip variant="repaid">+{back(fee, "ledger")} fee</Chip> : <Chip>{r.sale ? "Sale" : "Paid early"}</Chip>;
               return (
-                <div key={`${r.txHash}:${r.logIndex}`}>
+                <div key={key}>
                   {(i === 0 || day(rows[i - 1]!.blockTime) !== day(r.blockTime)) && (
                     <div className={`${m.dateRow} ah-label`}>{weekdayDayMonth(r.blockTime)}</div>
                   )}
@@ -105,16 +114,31 @@ export function RepaidPanel({ index }: { index: string }) {
                       {back(BigInt(r.amount), "ledger")}
                     </span>
                     <span className={m.back}>
-                      {fee >= 100n ? (
-                        <span title={`${withUnit(exact(fee))} fee in this repayment`}>
-                          <Chip variant="repaid">+{back(fee, "ledger")} fee</Chip>
-                        </span>
-                      ) : null}
+                      {r.sale === undefined ? (
+                        // An agent from before repayments carried their sale: nothing to open.
+                        fee >= 100n && <span title={`${withUnit(exact(fee))} fee in this repayment`}>{chip}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={s.feeBtn}
+                          aria-expanded={isOpen}
+                          aria-controls={isOpen ? treeId : undefined}
+                          title={`${withUnit(exact(fee))} fee in this repayment. Show where it came from`}
+                          onClick={() => setOpen(isOpen ? null : key)}
+                        >
+                          {chip}
+                          <span className={s.feeChevron} aria-hidden="true">
+                            <ChevronGlyph />
+                          </span>
+                          <span className="ah-sr">{isOpen ? "Hide" : "Show"} where this repayment came from</span>
+                        </button>
+                      )}
                     </span>
                     <span className={m.link}>
                       <TxRef hash={r.txHash} compact />
                     </span>
                   </div>
+                  {isOpen && r.sale !== undefined && <SaleTree row={r} id={treeId} shop={<ShopName address={r.account} />} />}
                 </div>
               );
             })}

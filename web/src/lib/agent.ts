@@ -162,6 +162,8 @@ export interface PoolRow extends TxPoint {
   advanceId: string | null;
   principalPart: string | null;
   feePart: string | null;
+  /** For a repayment made by a sale: that sale. `holdback` went to the pool, the rest to the shop. Null for a prepayment. */
+  sale: { orderId: string; payer: string; amount: string; holdback: string } | null;
 }
 export interface PoolBody {
   asOfBlock: number;
