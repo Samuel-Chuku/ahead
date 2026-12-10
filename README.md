@@ -30,7 +30,7 @@ A merchant who takes payments through Ahead's checkout builds an on-chain sales 
 reads that history, decides whether to offer an advance and on what terms, and signs the offer. The merchant
 accepts it in one transaction and the principal lands in their wallet. From then on, a fixed share of every sale
 (the holdback) goes back to the lending pool, until the advance plus a flat fee is repaid. There are no
-collections and no repayment schedule: the merchant repays when, and only when, they sell.
+collections and no monthly payments: the merchant repays as they sell, or early from their own wallet if they choose.
 
 It is Stripe Capital and Shopify Capital rebuilt on stablecoin rails. The financing sits inside the checkout, so
 repayment happens at the moment of sale. Lenders fund the pool and earn the fee.
@@ -48,7 +48,7 @@ signed offer may contain. A stolen agent key does bounded damage, and the owner 
 | **Documentation** | [Architecture](#how-it-works), [environment variables](#environment-variables), [testnet addresses](#live-on-aevum-testnet), [reproduction](#run-it-locally), [platform integration](#platform-integration), [API with examples](#agent-api), [known limits](#known-limits), [roadmap](#business-model-and-roadmap) |
 | **Innovation** | Revenue-based financing inside the checkout: repayment happens in the same transaction as the sale, so there is no schedule to miss. An agent underwrites from public sales history, traces who funded the buyers to catch wash trading, and can only sign offers a contract checks against hard limits |
 | **Platform integration** | tUSD8's EIP-3009 `receiveWithAuthorization` for gasless one-signature payments, EIP-712 offers bound to chain and pool, a scoped and expiring agent key with spend caps enforced on chain, the pool owner as an **ERC-4337 smart account** on Aevum's EntryPoint v0.7 with a **scoped session key** for the watchdog agent, the `@aevum-kit/aevum` package, the Blockscout API. See [Platform integration](#platform-integration) |
-| **Code quality** | 108 contract tests (fuzzed conservation, invariants, reentrancy, replay), agent tests for retries, reorgs, circuit breaker and idempotent offers, a simulator that runs the real contracts and agent code with 10 invariants, and Slither. See [Tests](#tests) |
+| **Code quality** | 132 contract tests (fuzzed conservation, invariants, reentrancy, replay), agent tests for retries, reorgs, circuit breaker and idempotent offers, a simulator that runs the real contracts and agent code with 10 invariants, and Slither. See [Tests](#tests) |
 | **Real-world utility** | Small shops that already take stablecoins, with no credit history a bank reads. Lenders earn the fee. See [Business model and roadmap](#business-model-and-roadmap) |
 | **Safety and controls** | Least privilege (the agent only signs), a 14-day agent permission, per-shop, per-day and total spend caps, instant `revokeAgent`, a watchdog agent whose session key can only switch the underwriter off (never back on), a pause that keeps repayments and withdrawals open, and an LLM that only writes explanations and can't change a number. See [What the agent can and cannot do](#what-the-agent-can-and-cannot-do) and [Smart account and watchdog](#smart-account-and-watchdog) |
 
@@ -121,9 +121,8 @@ cast call $POOL "agentRevoked()(bool)" --rpc-url $RPC
 ```bash
 git clone https://github.com/Samuel-Chuku/ahead && cd ahead
 make install    # Solidity libraries and JS packages (Node 24, pnpm, Foundry)
-make check      # build, contract tests, fork tests against real tUSD8, typecheck
-pnpm --filter agent test
-pnpm --filter web test
+make check      # build, all contract, agent and web tests, fork tests against real tUSD8, typecheck (about 2 minutes)
+make test-sim   # the simulator's suite (about 3 minutes)
 ```
 
 The full local run (a fork of Aevum, demo wallets, sales, the agent and the web app) is in
@@ -164,9 +163,10 @@ The full local run (a fork of Aevum, demo wallets, sales, the agent and the web 
 | Token | tUSD8 [`0x4565…3483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483), 6 decimals, EIP-3009 |
 | **AheadPool** | [`0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA`](https://explorer-test.qday.info/address/0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA) (source verified) |
 | **AheadCheckout** | [`0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037`](https://explorer-test.qday.info/address/0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037) (source verified) |
+| **AheadAccount** (the pool's owner) | [`0xa7730E36D2b2faCDf8a3400F1e7912Ed616d02fa`](https://explorer-test.qday.info/address/0xa7730E36D2b2faCDf8a3400F1e7912Ed616d02fa) |
 | Offer-signing agent | [`0xd3C0e8FC0f70531890Beb2E95A9Ef34fea85dd5E`](https://explorer-test.qday.info/address/0xd3C0e8FC0f70531890Beb2E95A9Ef34fea85dd5E) |
 | Deploy block | `4531473` (30 Nov 2026) |
-| Agent permission | Expires 22 Dec 2026 07:46 UTC (renewed by `setAgent` on 8 Dec); after that the owner calls `setAgent` again |
+| Agent permission | Expires 24 Dec 2026 13:05 UTC (renewed by `setAgent` on 10 Dec); after that the owner calls `setAgent` again |
 
 The addresses also live in [`packages/aevum/src/addresses.ts`](packages/aevum/src/addresses.ts), which the agent
 and the demo scripts read. The step-by-step deploy is in [`docs/deploy-aevum.md`](docs/deploy-aevum.md).
@@ -249,12 +249,13 @@ None ──acceptOffer──▶ Active ──repaid == owed──▶ Repaid ─�
 
 ## Web app
 
-A Next.js app in [`web/`](web) with a landing page and six app pages, all reading live from the chain and the agent:
+A Next.js app in [`web/`](web) with a landing page and seven app pages, all reading live from the chain and the agent:
 
 | Page | Who it is for | What it shows |
 |---|---|---|
-| `/shop` | Buyer | Any shop on the checkout (Mama's Provisions by default). The buyer signs one EIP-3009 authorization and the app's relayer (`/api/relay`) submits it, so the buyer pays no gas. **Your purchases** lists everything the connected wallet bought, from which shop, and whether each purchase repaid that shop's advance, with the same sale tree as the Lend page |
-| `/sell` | Merchant | The connected wallet's own merchant page, with **Request offer** and **Accept** |
+| `/shop` | Buyer | Any shop on the checkout (Mama's Provisions by default). The buyer signs one EIP-3009 authorization and the app's relayer (`/api/relay`) submits it, so the buyer pays no gas. **Your purchases** lists what the connected wallet bought, a page at a time, filtered by shop or by whether it repaid an advance, with the same sale tree as the Lend page |
+| `/sell` | Merchant | The connected wallet's own merchant page, with **Request offer**, **Accept** and **Repay early** (some or all of the advance, from the shop's wallet, with a preview of what it changes) |
+| `/merchants` | Anyone | Every shop on the checkout: its tier or why it would be declined, and its open advance |
 | `/merchants/<address>` | Anyone | Any shop's merchant page: the Advance Ticket (offer terms, or the open advance filling from real sales until Repaid), tier ladder, active days and the sales ledger, where each sale's **+ back** chip opens its repayment tree (pool share as principal and fee, the rest to the shop). Read-only unless the connected wallet is that shop |
 | `/lend` | Lender | Pool cash, outstanding principal and share price; deposit and withdraw; the pool's ledger with every repayment split into principal and fee |
 | `/agent` | Anyone | The underwriter's public decision log: features, terms or decline reasons, the rationale, and the acceptance transaction |
@@ -446,12 +447,12 @@ How each piece of the QDay Aevum stack is used, and what it constrains.
 | Piece | How Ahead uses it | Constraint |
 |---|---|---|
 | **Aevum testnet** (chain 44005) | Both contracts live here; every sale, advance and repayment is an Aevum transaction. The agent indexes the chain itself through the RPC, two blocks behind the head, and rewinds a margin on every restart in case of a reorg | One public RPC: the agent caps its own request rate and opens a circuit breaker when it fails |
-| **tUSD8 and EIP-3009** | The buyer signs one `ReceiveWithAuthorization` message. `AheadCheckout.payWithAuthorization` pulls the payment and, in the same call, sends the holdback to the pool (`AheadPool.repay`) and the rest to the shop. A relayer submits it, so the buyer needs no tQDAY for gas | The relayer is a server wallet with a daily transaction cap and a per-IP limit |
+| **tUSD8 and EIP-3009** | The buyer signs one `ReceiveWithAuthorization` message. `AheadCheckout.payWithAuthorization` pulls the payment and, in the same call, sends the holdback to the pool (`AheadPool.recordRepayment`) and the rest to the shop. A relayer submits it, so the buyer needs no tQDAY for gas | The relayer is a server wallet with a daily transaction cap and a per-IP limit |
 | **EIP-712** | Offers are typed data with domain `"Ahead"`, bound to the chain ID and the pool address, with a nonce and a 1-hour lifetime. Offer requests (`"Ahead Offers"`) and shop profiles (`"Ahead Shops"`) are signed by the shop's own wallet | Wallets show the typed data; the app explains it in plain words next to the button |
 | **Scoped, expiring agent key** | `setAgent` gives the agent key a 14-day permission; `revokeAgent` ends it at once. The key can only sign offers, and `acceptOffer` checks each one against per-shop, per-day and total caps and fee, holdback and term bounds | The offer-signing key stays an externally owned account: the live pool checks it with `ECDSA.recover` |
 | **ERC-4337 v0.7 smart account and session keys** | The pool's owner is `AheadAccount` on Aevum's canonical EntryPoint. The root key keeps full control; the watchdog agent holds a session key scoped to `revokeAgent` and `pause` on the pool, with a 30-day window the EntryPoint enforces. The agent service signs the UserOperation and submits it with `handleOps` | No public bundler or paymaster on Aevum, so the service bundles its own operations and the account prefunds its gas in the EntryPoint |
 | **`@aevum-kit/aevum`** | Chain config, ABIs, EIP-3009 helpers and the deployment addresses, shared by the contracts' scripts, the agent and the web app | |
-| **Blockscout explorer** | Every amount links to its transaction. The Agent page reads the owner's control actions (revoke, set, pause) from the explorer API, so the audit trail is the chain's own | Explorer links exist only on Aevum testnet, not on a local fork |
+| **Blockscout explorer** | Every amount links to its transaction. The Agent page's control actions (revoke, set, pause) come from the pool's own events, each linked to its transaction; if the agent service can't list them, the page reads them from the explorer's API | Explorer links exist only on Aevum testnet, not on a local fork |
 | **QDay faucet** | Linked from every page, for tQDAY and tUSD8 | Testnet only |
 | **NEAR AI Cloud** | Writes the decision's plain-language rationale. The terms come from a fixed policy; a rationale that misstates them is thrown away for a template, so the model can't change a number, and text in the request can't steer an offer | Without a key every rationale is the template |
 
@@ -509,14 +510,14 @@ earns a referral share of the fee, the way card processors are paid for Stripe a
 ## Project layout
 
 ```
-contracts/          Foundry: AheadCheckout, AheadPool, tests, deploy script
+contracts/          Foundry: AheadCheckout, AheadPool, AheadAccount, tests, deploy scripts
 agent/              Agent service (indexer, underwriter, API) and the demo scripts
   src/demo/         wallets, fund, register, sales, daily, recycle, wash-setup, deposit
 packages/aevum/     Chain config, ABIs and addresses shared by agent, web and examples
 web/                Next.js app (shop, sell, merchant, lend, agent, simulator pages) and the gasless relayer
   src/sim/          Simulator engine: in-tab EVM, scenarios, invariants, headless suite
-examples/           TypeScript examples from the starter kit
-tools/              Shanghai opcode check, ABI and simulator-bytecode export
+examples/           TypeScript examples: check a wallet, pay a shop gaslessly, read payments
+tools/              Shanghai opcode check, published-numbers check, mutation test, ABI and simulator-bytecode export
 docs/               Aevum deploy runbook, simulator world model
 REAL_VS_SIMULATED.md  What in the simulator is production code and what is a stand-in
 ```
@@ -530,7 +531,7 @@ and Docker (for the agent container).
 
 ```bash
 make install    # Solidity libraries and JS packages
-make check      # build, Shanghai check, contract tests, fork tests, typecheck
+make check      # build, Shanghai check, contract, fork, agent and web tests, typecheck, published numbers
 ```
 
 **A full run on a local fork of Aevum** (chain `440050`, real tUSD8, nothing sent to the testnet):
@@ -592,29 +593,43 @@ pnpm --filter web dev
 
 | Suite | Command | What it covers |
 |---|---|---|
-| Contracts | `make test` | 123 tests, including 15 for `AheadAccount` (root, session scope, expiry, revoke, no self-grant, the ownership escape hatch): split conservation (fuzzed), nonce binding, order idempotency, access control, one test per `acceptOffer` check, cross-chain replay, every state transition, donation attack, reentrancy, pause, edge amounts, and invariants over random sequences of deposit, withdraw, accept, repay, prepay, donate and write-off |
-| Contracts on a fork of Aevum | `make test-fork` | Against the real tUSD8 and its EIP-3009 |
-| Agent, unit and local chain | `pnpm --filter agent test` | 125 tests: indexer (chunking, resume, reorg margin, breaker), features, policy, signing, rationale checks, API auth and limits, demo scripts on anvil |
-| Web | `pnpm --filter web test` | 47 tests: amount formatting, the Advance Ticket and repayment meter, merchant and shop data, pool and share-price maths, explorer links, the landing replay |
-| Simulator | `pnpm --filter agent test:sim` | Every button on the page gives its expected answer; 20 longer scenarios (expected codes and end states); byte-for-byte reproducibility from a seed; and a random sweep of 40 seeds × 30 actions with all 10 invariants checked after every step |
-| Agent end to end on a fork | `pnpm --filter agent test:fork` | The real agent stack: 8 days of sales, a tier A offer for merchant-good, merchant-wash declined for wash trading, the offer accepted on-chain and repaid through sales, and the decision log, offers table and chain all agreeing |
+| Contracts | `make test` | 132 tests, including 20 for `AheadAccount` (root, session scope, expiry, revoke, no self-grant, the ownership escape hatch): split conservation (fuzzed), nonce binding, order idempotency, access control, one test per `acceptOffer` check, cross-chain replay, every state transition, donation attack, reentrancy, pause, edge amounts, and invariants over random sequences of deposit, withdraw, accept, repay, prepay, donate and write-off |
+| Contracts on a fork of Aevum | `make test-fork` | 8 tests: the checkout and pool against the real tUSD8 and its EIP-3009, and the smart account against the live pool and the real EntryPoint |
+| Agent, unit and local chain | `pnpm --filter agent test` | 143 tests: indexer (chunking, resume, reorg margin, breaker), features, policy, signing, rationale checks, API auth and limits, the watchdog, demo scripts on anvil (needs Foundry) |
+| Web | `pnpm --filter web test` | 77 tests: amount formatting, early repayment, the Advance Ticket and repayment meter, merchant and shop data, pool and share-price maths, explorer links, the landing replay |
+| Simulator | `make test-sim` | 100 tests: each of the page's 30 tries and 42 follow-up buttons gives its expected answer; 20 longer scenarios (expected codes and end states); byte-for-byte reproducibility from a seed; and a random sweep of 40 seeds × 30 actions with all 10 invariants checked after every step |
+| Agent end to end on a fork | `pnpm --filter agent test:fork` | 2 tests, slow (every call reads Aevum's public RPC). The real agent stack: 8 days of sales, a tier A offer for merchant-good, merchant-wash declined for wash trading, the offer accepted on-chain and repaid through sales, and the decision log, offers table and chain all agreeing |
 
-Every rule was checked by breaking it on purpose and confirming a test fails.
+`make mutation` breaks the contracts' rules on purpose, one at a time (87 of them: every check, access rule and
+reentrancy guard, and the key sums), and confirms a test fails: 86 do. The other is a redundant guard: a signature that
+recovers to no one already matches neither the root key nor any session.
+
+The counts above are checked in CI by [`tools/check-claims.mjs`](tools/check-claims.mjs), so they can't go out of date.
 
 ---
 
 ## Static analysis (Slither)
 
-Slither 0.11.6, run with `make slither` over `AheadPool` and `AheadCheckout` (libraries, tests, scripts and mocks
-excluded). 102 detectors, 6 results, none of them a defect:
+Slither 0.11.6, run with `make slither` over `AheadPool`, `AheadCheckout` and `AheadAccount` (libraries, tests, scripts
+and mocks excluded). 102 detectors, 16 results, none of them a defect. On `AheadPool` (6):
 
 | Detector | Where | Verdict |
 |---|---|---|
 | `incorrect-equality` (2) | `_checkOffer`: `s == Status.Active`, `s == Status.WrittenOff` | False positive. The detector targets strict equality on balances or time; these compare an enum. |
-| `timestamp` (3) | `markDelinquent`, `writeOff`, `_checkOffer` | Intended. The comparisons are on a 7-day grace period, terms of 7 to 90 days, a 1-hour offer lifetime and a 14-day agent permission. A block producer can shift a timestamp by seconds, which cannot change any of these outcomes in a useful way. |
+| `timestamp` (3 of 4) | `markDelinquent`, `writeOff`, `_checkOffer` | Intended. The comparisons are on a 7-day grace period, terms of 7 to 90 days, a 1-hour offer lifetime and a 14-day agent permission. A block producer can shift a timestamp by seconds, which cannot change any of these outcomes in a useful way. |
 | `cyclomatic-complexity` (1) | `_checkOffer` (19) | Intended. It is the list of `acceptOffer` checks in order, one branch each, and each has its own test. |
 
-AheadCheckout had no findings.
+On `AheadAccount` (10):
+
+| Detector | Where | Verdict |
+|---|---|---|
+| `arbitrary-send-eth` (1), `low-level-calls` (2), `calls-loop` (1), `reentrancy-events` (1) | `_call`, `validateUserOp`, `executeBatch` | Intended. Making any call its root asks for is what a smart account does; only the EntryPoint or the root can reach it, and a session can only reach its own target with no value. |
+| `unused-return` (2) | `_validate`, `isValidSignature` | Intended. `tryRecover`'s third value is only detail about the error; the error itself is checked. |
+| `uninitialized-local` (1) | `_validate`: `bool allowed` | Intended. It starts false, so anything not on the list is refused. |
+| `timestamp` (1 of 4) | `addSession` | Intended. It refuses a session that has already ended. |
+| `redundant-statements` (1) | `validateUserOp`: `ok;` | Harmless. It marks the send's result as deliberately ignored: the EntryPoint checks the deposit itself. |
+
+`AheadCheckout` had no findings.
 
 **Tests and static analysis are not an audit.** These contracts have not been audited and run on testnet only.
 
@@ -653,7 +668,7 @@ What in this repository came from where, so the work done in the challenge windo
 | | |
 |---|---|
 | Starting point | The [Aevum Starter Kit](https://github.com/qday-io/aevum-starter-kit) by QDay, imported unchanged as the first commit (`b7255d4`, 28 Nov 2026). It brought a single-merchant `Checkout.sol`, the gasless relayer route, the `@aevum-kit/aevum` package, example scripts and a starter web app |
-| Written for Ahead | Everything after that commit, 28 Nov to 8 Dec 2026: `AheadPool` and the multi-merchant `AheadCheckout` with its holdback split, all 108 contract tests, the agent service (indexer, underwriter, decision log, HTTP API, demo scripts), the web app's pages and design system, and the landing page. About 21,000 lines changed over the kit |
+| Written for Ahead | Everything after that commit, 28 Nov to 10 Dec 2026: `AheadPool` and the multi-merchant `AheadCheckout` with its holdback split, the `AheadAccount` smart account, all 132 contract tests, the agent service (indexer, underwriter, decision log, HTTP API, demo scripts), the web app's pages and design system, and the landing page. About 27,000 lines added to the kit, not counting generated files |
 | On chain | Deployed by the team's deployer `0x4B11611CF7C90aEc2003721d71107d7E1cBf37c2` at block `4531473` (30 Nov 2026); every sale, advance and repayment shown in the app is a real Aevum testnet transaction |
 | Libraries | OpenZeppelin Contracts and forge-std (git submodules); Next.js, wagmi, RainbowKit, viem and React Query from npm. Licenses in [NOTICE.md](NOTICE.md) |
 | Rationale text | The agent's plain-language explanations come from an LLM through NEAR AI. The LLM only writes the explanation; the terms come from a fixed policy, and an explanation that gets the terms wrong is thrown away and replaced by a template |

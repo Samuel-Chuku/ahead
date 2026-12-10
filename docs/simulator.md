@@ -80,7 +80,7 @@ Each scenario lists its steps, the result code it expects at each step, and the 
 
 - Engine: `web/src/sim/` (`chain.ts`, `engine.ts`, `world.ts`, `scenarios.ts`), run in a Web Worker (`sim.worker.ts`).
 - Page: `web/src/app/simulator`, `web/src/components/sim/`. One button per try (`web/src/sim/tries.ts`), each answer one coloured card (`answer.ts`). Simplified on 9 Dec: the earlier scenario/timeline cockpit was too much to take in.
-- Headless suite: `web/src/sim/scenarios.spec.ts`. Run it with `pnpm --filter agent test:sim`.
+- Headless suite: `web/src/sim/*.spec.ts`. Run it with `make test-sim`.
 - Bytecode: `node tools/export-sim-bytecode.mjs` after `forge build`.
 
 ## Definition of done (from the simulator-design checklist)
@@ -105,5 +105,5 @@ Each scenario lists its steps, the result code it expects at each step, and the 
 - [~] Authority: the owner can narrow the limits (`setLimits`) and revoke with immediate effect. Ahead has no sub-delegation.
 - [~] The UI shows each answer (who answered, the verdict, the reason, the code and rule, whether the 10 invariants held) and its steps on request. Live balances and the invariant board were removed for simplicity.
 - [~] The engine supports stepping and replay (tested). The page has no fork, export or compare view.
-- [~] The suite runs headless (`test:sim`). There is no CI in this repo yet.
+- [x] The suite runs headless (`make test-sim`), and in CI on every push.
 - [x] `REAL_VS_SIMULATED.md` exists, and the page shows the legend.

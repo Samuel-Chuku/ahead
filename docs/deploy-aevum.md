@@ -152,7 +152,6 @@ In `web/.env.local` (git-ignored):
 
 ```
 NEXT_PUBLIC_CHECKOUT_AEVUM=<AheadCheckout>
-NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM=<deploy block>
 ```
 
 The agent and the demo scripts read the `aevum` slot, so no address env vars are needed after this.

@@ -18,7 +18,7 @@ parts are production code and which are stand-ins.
 | Indexer, relayer, RPC | Not used: the simulator reads its own chain directly | **Not simulated** |
 
 A session is a seed, a scenario and a list of actions. Running the same list with the same seed gives the same event
-log byte for byte (`pnpm --filter agent test:sim` checks this). After every step the engine checks 10 invariants
+log byte for byte (`make test-sim` checks this). After every step the engine checks 10 invariants
 (conservation, pool books, outstanding principal, no over-repayment, limits, one use per nonce, authority, holdback
 split, the agent staying inside the limits, the status ladder). A broken invariant stops the session and shows the
 step where it broke.
