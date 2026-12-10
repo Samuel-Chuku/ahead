@@ -15,6 +15,7 @@ import { useNetwork } from "@/lib/network";
 import { useAdvance, useCurrentOffer, useDecisions, useFeatures } from "@/lib/useAgent";
 import s from "./Merchant.module.css";
 import { Loading, Panel, RegionError } from "./Region";
+import { RepayEarly } from "./RepayEarly";
 
 /** The pool, read from the checkout so the web app needs no second address setting. */
 function usePool() {
@@ -37,7 +38,8 @@ function walletError(err: unknown): string {
 
 /**
  * The top of the merchant page. In order of what exists:
- *  - an open advance (or the last one, closed): its ticket, filling from real sales
+ *  - an open advance (or the last one, closed): its ticket, filling from real sales; the shop's own wallet can
+ *    also repay it early
  *  - an open offer: the offer ticket, with Accept for the merchant's own wallet
  *  - otherwise: the request panel, with Request offer for the merchant's own wallet
  * Errors show inside this region, never as a toast.
@@ -150,7 +152,12 @@ export function TicketRegion({ merchant, isOwner, index }: { merchant: string; i
   // An open advance always wins: it's money out that sales are repaying.
   if (open) {
     const decision = decisions.data?.decisions.find((d) => d.offerHash?.toLowerCase() === advance.offerHash.toLowerCase());
-    return <AdvanceTicket model={ticketFromAdvance(merchant, advance, decision)} />;
+    return (
+      <div className={s.request}>
+        <AdvanceTicket model={ticketFromAdvance(merchant, advance, decision)} />
+        {isOwner && pool && <RepayEarly key={`${net.chain.id}:${merchant}:${advance.advanceId}`} merchant={merchant as Address} pool={pool} />}
+      </div>
+    );
   }
 
   const offerTicket = offer ? ticketFromOffer(merchant, offer, accepting) : null;
