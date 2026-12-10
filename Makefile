@@ -1,4 +1,4 @@
-# Aevum Starter Kit. Run `make help` for the list.
+# Ahead. Run `make help` for the list.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
@@ -19,7 +19,7 @@ AMOUNT      ?= 100
 # `make fork` runs under its own chain ID so wallets and signatures never mix it up with the real testnet.
 FORK_CHAIN  := 440050
 
-.PHONY: help install build test test-fork check anvil fork deploy-local deploy-fork deploy-aevum deploy-account mint deal slither dev
+.PHONY: help install build test test-fork test-sim mutation check anvil fork deploy-local deploy-fork deploy-aevum deploy-account mint deal slither dev
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36mmake %-14s\033[0m %s\n", $$1, $$2}'
@@ -36,19 +36,30 @@ test: ## Unit tests (local, no network)
 	cd contracts && forge test --no-match-path 'test/fork/*' -vv
 
 # FORK_URL=$(FORK_RPC) runs them against `make fork` (chain 440050) instead of forking Aevum in-process.
+# Forks start a few blocks behind the head: the public RPC is several nodes, and one that hasn't reached the newest
+# block yet refuses to fork from it. A young local chain is forked from its head.
 FORK_URL    ?= $(AEVUM_RPC)
+fork_block   = $$(n=$$(cast block-number --rpc-url $(1)); test $$n -gt 20 && echo $$((n - 20)) || echo $$n)
 test-fork: ## Tests against the real tUSD8 on a fork of Aevum (no funds needed). FORK_URL to override
-	cd contracts && forge test --match-path 'test/fork/*' --fork-url $(FORK_URL) -vv
+	cd contracts && forge test --match-path 'test/fork/*' --fork-url $(FORK_URL) --fork-block-number $(call fork_block,$(FORK_URL)) -vv
 
-check: build test test-fork ## Everything CI runs
+check: build test test-fork ## Contracts (unit and fork), typecheck, agent and web tests, and the numbers we publish
 	pnpm -r typecheck
+	pnpm --filter agent test
 	pnpm --filter web test
+	node tools/check-claims.mjs
+
+test-sim: ## The simulator's headless suite (a few minutes)
+	pnpm --filter agent test:sim
+
+mutation: ## Break each contract rule on purpose and check a test fails (about 2 minutes)
+	python3 tools/mutation-test.py
 
 anvil: ## Empty local chain (31337) with Aevum's EVM rules
 	anvil --hardfork shanghai
 
 fork: ## Local copy of Aevum testnet on 127.0.0.1:8555 (chain 440050)
-	anvil --fork-url $(AEVUM_RPC) --hardfork shanghai --chain-id $(FORK_CHAIN) --port $(FORK_PORT)
+	anvil --fork-url $(AEVUM_RPC) --fork-block-number $(call fork_block,$(AEVUM_RPC)) --hardfork shanghai --chain-id $(FORK_CHAIN) --port $(FORK_PORT)
 
 # --slow sends one transaction at a time. Without it, forge --unlocked on anvil sometimes leaves a nonce
 # gap and the deploy hangs forever (2 in 10 runs).
