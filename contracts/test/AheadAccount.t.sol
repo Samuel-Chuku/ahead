@@ -205,7 +205,7 @@ contract AheadAccountTest is AheadBase {
         vm.stopPrank();
     }
 
-    function test_onlyTheRootSignsForTheAccount() public {
+    function test_onlyTheRootSignsForTheAccount() public view {
         bytes32 h = keccak256("message");
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(rootKey, h);
         assertEq(acct.isValidSignature(h, abi.encodePacked(r, s, v)), bytes4(0x1626ba7e));
@@ -228,5 +228,70 @@ contract AheadAccountTest is AheadBase {
         acct.setRoot(stranger);
         assertEq(acct.root(), stranger);
         assertEq(_validate(_execOn(address(pool), abi.encodeCall(pool.unpause, ())), rootKey), SIG_FAILED);
+    }
+
+    // ------------------------------------------------------------ who may manage the account
+
+    function test_onlyTheRootOrEntryPointBatchesEndsSessionsOrMovesTheRoot() public {
+        address[] memory t = new address[](1);
+        t[0] = address(pool);
+        uint256[] memory v = new uint256[](1);
+        bytes[] memory d = new bytes[](1);
+        d[0] = abi.encodeCall(pool.pause, ());
+        address[2] memory others = [watch, stranger];
+        for (uint256 i; i < others.length; ++i) {
+            vm.startPrank(others[i]);
+            vm.expectRevert(AheadAccount.NotAuthorized.selector);
+            acct.executeBatch(t, v, d);
+            vm.expectRevert(AheadAccount.NotAuthorized.selector);
+            acct.revokeSession(watch);
+            vm.expectRevert(AheadAccount.NotAuthorized.selector);
+            acct.setRoot(others[i]);
+            vm.stopPrank();
+        }
+        assertFalse(pool.paused());
+        assertFalse(acct.getSession(watch).revoked);
+        assertEq(acct.root(), rootKeyAddr);
+    }
+
+    function test_aBatchRunsEveryCallInOrderAndItsListsMustMatch() public {
+        address[] memory t = new address[](2);
+        t[0] = address(pool);
+        t[1] = address(pool);
+        bytes[] memory d = new bytes[](2);
+        d[0] = abi.encodeCall(pool.pause, ());
+        d[1] = abi.encodeCall(pool.unpause, ()); // reverts unless the pause came first
+        vm.startPrank(rootKeyAddr);
+        acct.executeBatch(t, new uint256[](2), d);
+        assertFalse(pool.paused());
+
+        vm.expectRevert(AheadAccount.BadSession.selector);
+        acct.executeBatch(t, new uint256[](3), d);
+        vm.expectRevert(AheadAccount.BadSession.selector);
+        acct.executeBatch(t, new uint256[](2), new bytes[](3));
+        vm.stopPrank();
+    }
+
+    function test_aFailedCallRevertsWithItsReason() public {
+        bytes memory reason = abi.encodeWithSelector(AheadPool.ZeroAddress.selector);
+        vm.prank(rootKeyAddr);
+        vm.expectRevert(abi.encodeWithSelector(AheadAccount.CallFailed.selector, reason));
+        acct.execute(address(pool), 0, abi.encodeCall(pool.sweepExcess, (address(0))));
+    }
+
+    function test_theRootCannotBecomeNobodyOrASessionKey() public {
+        vm.startPrank(rootKeyAddr);
+        vm.expectRevert(AheadAccount.BadSession.selector);
+        acct.setRoot(address(0));
+        vm.expectRevert(AheadAccount.BadSession.selector);
+        acct.setRoot(watch);
+        vm.stopPrank();
+    }
+
+    function test_anAccountNeedsAnEntryPointAndARoot() public {
+        vm.expectRevert(AheadAccount.NotAuthorized.selector);
+        new AheadAccount(address(0), rootKeyAddr);
+        vm.expectRevert(AheadAccount.NotAuthorized.selector);
+        new AheadAccount(ep, address(0));
     }
 }

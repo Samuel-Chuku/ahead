@@ -71,6 +71,30 @@ contract PayoutAttacker is ITokenReceiver {
     }
 }
 
+/// Makes any one call back into the pool when it receives tokens, passing the revert through.
+contract AnyCallAttacker is ITokenReceiver {
+    address internal target;
+    bytes internal data;
+
+    function run(address target_, bytes calldata call_) public {
+        (bool ok, bytes memory ret) = target_.call(call_);
+        if (!ok) {
+            assembly {
+                revert(add(ret, 32), mload(ret))
+            }
+        }
+    }
+
+    function arm(address target_, bytes calldata data_) external {
+        target = target_;
+        data = data_;
+    }
+
+    function onTokenReceived(address, uint256) external {
+        if (target != address(0)) this.run(target, data);
+    }
+}
+
 /// Safety rule covered: a malicious token or receiver hook cannot re-enter withdraw or payWithAuthorization.
 contract ReentrancyTest is Test {
     HookToken internal token;
@@ -157,5 +181,32 @@ contract ReentrancyTest is Test {
         vm.prank(merchant);
         vm.expectRevert(ReentrancyGuard.ReentrancyGuardReentrantCall.selector);
         pool.acceptOffer(o, abi.encodePacked(r, s, v));
+    }
+
+    /// A lender's withdrawal calls back into `data` on a pool the same attacker owns.
+    function _reenterFromWithdraw(bytes memory data) internal {
+        AnyCallAttacker a = new AnyCallAttacker();
+        AheadPool p = new AheadPool(IERC20(address(token)), address(a));
+        token.mint(address(a), 2e6);
+        a.run(address(token), abi.encodeCall(token.approve, (address(p), type(uint256).max)));
+        a.run(address(p), abi.encodeCall(p.deposit, (1e6)));
+        token.setHooked(address(a), true);
+        a.arm(address(p), data);
+
+        vm.expectRevert(ReentrancyGuard.ReentrancyGuardReentrantCall.selector);
+        a.run(address(p), abi.encodeCall(p.withdraw, (1e6)));
+        assertEq(p.sharesOf(address(a)), 1e6);
+    }
+
+    function test_Reentrancy_DepositCannotBeEnteredFromWithdraw() public {
+        _reenterFromWithdraw(abi.encodeCall(AheadPool.deposit, (1e6)));
+    }
+
+    function test_Reentrancy_PrepayCannotBeEnteredFromWithdraw() public {
+        _reenterFromWithdraw(abi.encodeCall(AheadPool.prepay, (1)));
+    }
+
+    function test_Reentrancy_SweepCannotBeEnteredFromWithdraw() public {
+        _reenterFromWithdraw(abi.encodeCall(AheadPool.sweepExcess, (owner)));
     }
 }

@@ -330,4 +330,9 @@ contract AheadCheckoutTest is AheadBase {
         assertEq(pool.activeAdvance(merchant).repaid, amount * hbBps / 10_000);
         assertEq(token.balanceOf(address(checkout)), 0);
     }
+
+    function test_Constructor_NeedsAPool() public {
+        vm.expectRevert(AheadCheckout.ZeroAddress.selector);
+        new AheadCheckout(AheadPool(address(0)));
+    }
 }

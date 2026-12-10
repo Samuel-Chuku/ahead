@@ -28,3 +28,7 @@ runs = 256
 depth = 128
 fail_on_revert = true
 show_metrics = true
+
+# The contracts are linted and triaged with Slither (see the README); keep build output to errors.
+[lint]
+lint_on_build = false
