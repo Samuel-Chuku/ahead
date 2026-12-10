@@ -112,3 +112,20 @@ CREATE TABLE IF NOT EXISTS shop_profiles (
   signature  TEXT    NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+-- Watchdog (design doc 2026-12-10-smart-accounts): what it did through its session key, one row per finding,
+-- and where it started watching. Not rebuildable from chain.
+CREATE TABLE IF NOT EXISTS watchdog_actions (
+  key        TEXT    PRIMARY KEY,  -- the finding (rule:detail) or drill:<time>; a finding is acted on once
+  created_at INTEGER NOT NULL,
+  kind       TEXT    NOT NULL,     -- 'revoke' or 'drill'
+  rule       TEXT    NOT NULL,
+  reason     TEXT    NOT NULL,
+  tx_hash    TEXT,
+  status     TEXT    NOT NULL,     -- 'sending', 'sent', 'failed'
+  error      TEXT
+);
+CREATE TABLE IF NOT EXISTS watchdog_state (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

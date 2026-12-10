@@ -24,7 +24,8 @@
     "demo:wash-setup": "tsx --env-file-if-exists=.env src/demo/wash-setup.ts",
     "demo:daily": "tsx --env-file-if-exists=.env src/demo/daily.ts",
     "demo:deposit": "tsx --env-file-if-exists=.env src/demo/deposit.ts",
-    "demo:request-offer": "tsx --env-file-if-exists=.env src/demo/request-offer.ts"
+    "demo:request-offer": "tsx --env-file-if-exists=.env src/demo/request-offer.ts",
+    "demo:watchdog": "tsx --env-file-if-exists=.env src/demo/watchdog-drill.ts"
   },
   "dependencies": {
     "@aevum-kit/aevum": "workspace:*",

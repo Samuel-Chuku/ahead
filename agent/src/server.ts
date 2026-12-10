@@ -9,6 +9,7 @@ import { HOUR_MS, MINUTE_MS, RateLimit } from "./api/limits";
 import { ShopError, type Shops } from "./api/shops";
 import type { Indexer } from "./indexer/sync";
 import type { Logger } from "./log";
+import type { Watchdog } from "./watchdog/watchdog";
 import type { AgentStatus } from "./underwriter/agentStatus";
 import { TIERS } from "./underwriter/policy";
 import { RefusedError, type Underwriter } from "./underwriter/service";
@@ -17,11 +18,13 @@ export interface AppDeps {
   indexer: Pick<Indexer, "health">;
   /** The agent key check; absent in indexer-only setups. */
   agentStatus?: () => AgentStatus;
+  /** The watchdog (GET /watchdog); absent when no owner account and session key are configured. */
+  watchdog?: Pick<Watchdog, "status">;
   /** The offer routes are mounted only when an underwriter is given. */
   underwriter?: Pick<Underwriter, "requestOffer" | "currentOffer" | "decisions" | "preview">;
   verifier?: RequestVerifier;
   /** The read-only routes (a merchant's sales, advance and days; the pool's ledger) are mounted only when a ledger is given. */
-  ledger?: Pick<Ledger, "sales" | "advance" | "days" | "pool" | "purchases">;
+  ledger?: Pick<Ledger, "sales" | "advance" | "days" | "pool" | "purchases" | "controls">;
   /** The shop directory and shop names (GET /merchants, POST /merchants/:address/profile); mounted with the ledger. */
   shops?: Pick<Shops, "list" | "saveProfile">;
   /** Browser origins allowed to call the API (the web app). Requests from any other Origin get 403. */
@@ -92,6 +95,17 @@ export function createApp(deps: AppDeps | Pick<Indexer, "health">): Hono {
   app.use("*", bodyLimit({ maxSize: 4 * 1024, onError: (c) => json(c, { error: "body_too_large" }, 413) }));
 
   app.get("/health", (c) => json(c, { ...d.indexer.health(), agent: d.agentStatus?.() ?? "missing" }));
+
+  // The pool owner's smart account and the watchdog's session on it: its scope, expiry, and everything it did.
+  app.get("/watchdog", async (c) => {
+    if (!d.watchdog) return json(c, { armed: false, session: null, rules: [], actions: [] });
+    try {
+      return json(c, await d.watchdog.status());
+    } catch (err) {
+      d.log?.error({ err: (err as Error).message }, "watchdog status failed");
+      return json(c, { error: "internal_error" }, 500);
+    }
+  });
 
   const clientIp = (c: Context) => (d.ipHeader ? c.req.header(d.ipHeader)?.split(",")[0]?.trim() : undefined) ?? d.remoteAddress?.(c) ?? "unknown";
   /** The last block the indexer has fully read from the Ahead contracts; null until it has loaded its cursors. */
@@ -190,6 +204,15 @@ export function createApp(deps: AppDeps | Pick<Indexer, "health">): Hono {
         }
       });
     }
+
+    // The owner's actions on the pool (agent set or revoked, pauses, limits, ownership), newest first.
+    app.get("/controls", (c) =>
+      readIndex(c, async (asOf) => {
+        const l = limit.safeParse(c.req.query("limit") ?? undefined);
+        if (!l.success) return json(c, { error: "invalid_limit" }, 400);
+        return ledger.controls(asOf, l.data);
+      }),
+    );
 
     app.get("/pool", (c) =>
       readIndex(c, async (asOf) => {

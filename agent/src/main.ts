@@ -14,6 +14,8 @@ import { AgentMonitor } from "./underwriter/agentStatus";
 import { viemPoolReader } from "./underwriter/chain";
 import { DeadLetters, NearAiClient, rationaleWriter } from "./underwriter/llm";
 import { Underwriter } from "./underwriter/service";
+import { viemWatchdogChain } from "./watchdog/chain";
+import { Watchdog } from "./watchdog/watchdog";
 
 let config: ReturnType<typeof loadConfig>;
 try {
@@ -91,11 +93,28 @@ const underwriter = new Underwriter({
   log,
 });
 
+// The watchdog: a session key on the pool owner's smart account that can only revoke the agent or pause.
+const watchdogChain =
+  config.OWNER_ACCOUNT && config.WATCHDOG_PRIVATE_KEY
+    ? viemWatchdogChain({ rpcUrl: config.RPC_URL, chainId, pool: config.deployment.pool, account: config.OWNER_ACCOUNT, sessionKey: config.WATCHDOG_PRIVATE_KEY as `0x${string}`, timeoutMs: config.RPC_TIMEOUT_MS })
+    : undefined;
+const watchdog = new Watchdog({
+  store,
+  chain: watchdogChain,
+  agentOnChain: () => reader.agentOnChain(),
+  myAgent: account?.address,
+  dailyPrincipalLimit: config.WATCHDOG_DAILY_PRINCIPAL,
+  log,
+});
+log.info({ ownerAccount: config.OWNER_ACCOUNT ?? null, watchdogKey: watchdogChain?.key ?? null }, "watchdog");
+
 indexer.start();
 monitor.start();
+watchdog.start();
 const app = createApp({
   indexer,
   agentStatus: () => monitor.status(),
+  watchdog,
   underwriter,
   ledger: new Ledger(store, (b) => reader.blockTime(b)),
   shops: new Shops(store, chainId, (b) => reader.blockTime(b)),
@@ -113,6 +132,7 @@ const shutdown = async (signal: string) => {
   log.info({ signal }, "shutting down");
   server.close();
   monitor.stop();
+  watchdog.stop();
   await indexer.stop();
   await store.close();
   process.exit(0);

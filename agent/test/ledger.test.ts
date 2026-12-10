@@ -270,6 +270,27 @@ describe("GET /pool", () => {
     expect((await s.get<{ purchases: unknown[] }>(`/payers/${addr(0x4242)}/purchases`)).body.purchases).toEqual([]);
   });
 
+  it("lists the owner's actions newest first, marking the ones the watchdog sent", async () => {
+    const c = chain();
+    const agent = addr(0xa9e);
+    c.poolEvent(at(30), "AgentSet", { agent, expiry: 123n });
+    const revoke = c.poolEvent(at(31), "AgentRevoked", { agent });
+    c.poolEvent(at(32), "Paused", { account: addr(0xacc) });
+    const s = await served(c);
+    await s.store.batch([{
+      sql: `INSERT INTO watchdog_actions (key, created_at, kind, rule, reason, tx_hash, status) VALUES ('drill:1', 1, 'drill', 'drill', 'x', ?, 'sent')`,
+      params: [revoke.transactionHash],
+    }]);
+    const r = await s.get<{ controls: { event: string; by: string | null; args: Record<string, string> }[] }>(`/controls`);
+    expect(r.status).toBe(200);
+    expect(r.body.controls.map((x) => [x.event, x.by])).toEqual([
+      ["Paused", null],
+      ["AgentRevoked", "watchdog"],
+      ["AgentSet", null],
+    ]);
+    expect(r.body.controls[2]!.args.agent?.toLowerCase()).toBe(agent.toLowerCase());
+  });
+
   it("a prepayment has no sale; a plain sale in another transaction is never tied to it", async () => {
     const c = chain();
     accept(c, at(31), 1n, M, 1_000_000n, 60_000n);

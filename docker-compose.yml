@@ -26,6 +26,10 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       TRUSTED_IP_HEADER: ${TRUSTED_IP_HEADER:-}
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      # Watchdog: the pool owner's smart account and the session key it gave the watchdog (revokeAgent, pause).
+      OWNER_ACCOUNT: ${OWNER_ACCOUNT:-}
+      WATCHDOG_PRIVATE_KEY: ${WATCHDOG_PRIVATE_KEY:-}
+      WATCHDOG_DAILY_PRINCIPAL: ${WATCHDOG_DAILY_PRINCIPAL:-}
       # On the volume, next to the index and the decision log.
       ERRORS_LOG: /data/logs/errors.jsonl
     volumes:

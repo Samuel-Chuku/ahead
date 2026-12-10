@@ -29,6 +29,16 @@ const envSchema = z.object({
     .regex(/^0x[0-9a-fA-F]{64}$/, "must be 0x followed by 64 hex characters")
     .optional(),
 
+  // Watchdog (design doc 2026-12-10-smart-accounts). The pool owner's ERC-4337 smart account, and the session key
+  // it gave the watchdog (may call only pool.revokeAgent and pool.pause; never logged). Both or neither.
+  OWNER_ACCOUNT: address.optional(),
+  WATCHDOG_PRIVATE_KEY: z
+    .string()
+    .regex(/^0x[0-9a-fA-F]{64}$/, "must be 0x followed by 64 hex characters")
+    .optional(),
+  // Principal accepted in 24 h above which the watchdog revokes the agent (raw 6-decimal units, below the pool's cap).
+  WATCHDOG_DAILY_PRINCIPAL: z.coerce.bigint().positive().default(1_500_000n),
+
   // LLM rationale (NEAR AI Cloud). Without a key and model, every rationale is the template.
   NEARAI_API_KEY: z.string().min(1).optional(),
   NEARAI_MODEL: z.string().min(1).optional(),

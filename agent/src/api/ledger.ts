@@ -111,6 +111,14 @@ export interface SaleRef {
   holdback: string;
 }
 
+/** One owner action on the pool, from its own event: whoever made it (root key, or the watchdog's session). */
+export interface ControlRow extends TxRef {
+  event: "AgentSet" | "AgentRevoked" | "Paused" | "Unpaused" | "LimitsSet" | "WrittenOff" | "OwnershipTransferred";
+  args: Record<string, string>;
+  /** "watchdog" when the watchdog's session key sent it (its action log has this transaction); else null. */
+  by: "watchdog" | null;
+}
+
 export interface PoolActivity {
   totals: {
     deposited: string;
@@ -378,6 +386,28 @@ export class Ledger {
     }
     const totals = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.toString()])) as PoolActivity["totals"];
     return { totals, rows };
+  }
+
+  /** The owner's actions on the pool up to `asOfBlock`, newest first. */
+  async controls(asOfBlock: number, limit: number): Promise<{ controls: ControlRow[] }> {
+    const rows = await this.store.query<EventRow & { by_watchdog: number }>(
+      `SELECT e.event, e.tx_hash, e.log_index, e.block_number, e.block_time, e.args_json, NULL AS order_id,
+              EXISTS (SELECT 1 FROM watchdog_actions w WHERE lower(w.tx_hash) = lower(e.tx_hash) AND w.status = 'sent') AS by_watchdog
+         FROM ahead_events e
+        WHERE e.contract = 'pool' AND e.block_number <= ?
+          AND e.event IN ('AgentSet', 'AgentRevoked', 'Paused', 'Unpaused', 'LimitsSet', 'WrittenOff', 'OwnershipTransferred')
+        ORDER BY e.block_number DESC, e.log_index DESC
+        LIMIT ?`,
+      [asOfBlock, limit],
+    );
+    return {
+      controls: rows.map((r) => ({
+        ...ref(r),
+        event: r.event as ControlRow["event"],
+        args: JSON.parse(r.args_json) as Record<string, string>,
+        by: r.by_watchdog ? "watchdog" : null,
+      })),
+    };
   }
 
   /** Block time with a one-entry cache: polling asks for the same block until the indexer moves. */
