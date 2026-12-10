@@ -15,7 +15,7 @@ import { useNetwork } from "@/lib/network";
 import { useAdvance, useCurrentOffer, useDecisions, useFeatures } from "@/lib/useAgent";
 import s from "./Merchant.module.css";
 import { Loading, Panel, RegionError } from "./Region";
-import { RepayEarly } from "./RepayEarly";
+import { RepayableTicket } from "./RepayableTicket";
 
 /** The pool, read from the checkout so the web app needs no second address setting. */
 function usePool() {
@@ -152,12 +152,9 @@ export function TicketRegion({ merchant, isOwner, index }: { merchant: string; i
   // An open advance always wins: it's money out that sales are repaying.
   if (open) {
     const decision = decisions.data?.decisions.find((d) => d.offerHash?.toLowerCase() === advance.offerHash.toLowerCase());
-    return (
-      <div className={s.request}>
-        <AdvanceTicket model={ticketFromAdvance(merchant, advance, decision)} />
-        {isOwner && pool && <RepayEarly key={`${net.chain.id}:${merchant}:${advance.advanceId}`} merchant={merchant as Address} pool={pool} />}
-      </div>
-    );
+    const model = ticketFromAdvance(merchant, advance, decision);
+    if (!isOwner || !pool) return <AdvanceTicket model={model} />;
+    return <RepayableTicket key={`${net.chain.id}:${merchant}:${advance.advanceId}`} model={model} merchant={merchant as Address} pool={pool} />;
   }
 
   const offerTicket = offer ? ticketFromOffer(merchant, offer, accepting) : null;

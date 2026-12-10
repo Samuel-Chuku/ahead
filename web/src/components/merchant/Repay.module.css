@@ -1,0 +1,26 @@
+/* Repay early: a small control beside the ticket's principal, and the box it opens inside the ticket. */
+.toggle { display: inline-flex; }
+.chevron { display: inline-flex; width: 16px; height: 16px; margin-left: var(--ah-s1); transition: transform var(--ah-fast) var(--ah-ease); }
+.chevron[data-open="true"] { transform: rotate(180deg); }
+
+.box { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ah-s4) var(--ah-s6); padding: var(--ah-s4); background: var(--ah-sunk); border-radius: var(--ah-r-inner); }
+.enter { display: flex; flex-direction: column; gap: var(--ah-s2); min-width: 0; }
+.enterHead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ah-s3); flex-wrap: wrap; }
+.enter > .send { margin-top: auto; }
+.picks { display: flex; gap: var(--ah-s3); }
+.amountBox { display: flex; align-items: center; gap: var(--ah-s2); height: var(--ah-control-h); padding: 0 var(--ah-s3); background: var(--ah-surface); border-radius: var(--ah-r-control); }
+.amountBox:focus-within { outline: 2px solid var(--ah-ink); outline-offset: 2px; }
+.amountInput { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--ah-ink); font-size: var(--ah-size-h3); line-height: var(--ah-lh-h3); font-variant-numeric: tabular-nums; }
+.amountInput::placeholder { color: var(--ah-ink-3); }
+.amountInput:focus-visible { outline: none; }
+
+.effects { display: flex; flex-direction: column; min-width: 0; }
+.list { margin: 0; }
+.effect { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ah-s3); padding: var(--ah-s1) 0; }
+.effect dt { font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); }
+.effect dd { margin: 0; font-family: var(--ah-font-mono); font-variation-settings: "wdth" var(--ah-wdth-mono); font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.was { color: var(--ah-ink-2); font-weight: var(--ah-weight-body); }
+.note { margin-top: auto; padding-top: var(--ah-s2); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); color: var(--ah-ink-2); }
+.result { grid-column: 1 / -1; }
+
+@media (max-width: 719.98px) { .box { grid-template-columns: minmax(0, 1fr); } }

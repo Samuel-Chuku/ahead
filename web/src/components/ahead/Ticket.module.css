@@ -109,10 +109,12 @@
 .principalValue {
   display: flex;
   align-items: baseline;
+  flex-wrap: wrap;
   gap: var(--ah-s2);
   font-size: var(--ah-size-num-l);
   line-height: var(--ah-lh-num-l);
 }
+.principalAction { align-self: center; margin-left: var(--ah-s2); font-variation-settings: "wdth" var(--ah-wdth-body); letter-spacing: 0; line-height: 1; }
 .unit {
   font-size: var(--ah-size-h3);
   line-height: var(--ah-lh-h3);

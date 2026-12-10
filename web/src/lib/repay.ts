@@ -36,6 +36,33 @@ export function amountToSend(amount: bigint, remainingThen: bigint, remainingNow
   return amount === remainingThen ? remainingNow : null;
 }
 
+/** The advance's figures as the pool holds them (AheadPool.activeAdvance). */
+export interface RepayState {
+  principal: bigint;
+  owed: bigint;
+  repaid: bigint;
+  principalRepaid: bigint;
+  holdbackBps: number;
+}
+
+/**
+ * What repaying `amount` (no more than is left) would do. The split into principal and fee is the pool's own:
+ * pro rata, rounded down, until the payment that closes the advance, which returns whatever principal is left.
+ */
+export function repayEffect(a: RepayState, amount: bigint) {
+  const left = a.owed - a.repaid - amount;
+  const principalPart = left === 0n ? a.principal - a.principalRepaid : (amount * a.principal) / a.owed;
+  const h = BigInt(a.holdbackBps);
+  return {
+    left,
+    repaid: a.repaid + amount,
+    principalPart,
+    feePart: amount - principalPart,
+    /** Sales it would still take to repay the rest, rounded up. */
+    salesLeft: h === 0n ? null : (left * 10_000n + h - 1n) / h,
+  };
+}
+
 /** A refused early repayment, in plain words. */
 export function repayErrorCopy(errorName: string): string {
   switch (errorName) {

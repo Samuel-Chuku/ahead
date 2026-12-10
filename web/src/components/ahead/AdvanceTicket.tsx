@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   back, blockNumber, bpsPercent, clock, countdown, dayMonth, owed as owedFmt, percent, shortAddress, shortOrder, withUnit,
 } from "@/lib/format";
@@ -17,6 +17,9 @@ interface Props {
   model: TicketModel;
   /** Offers: accept it. The ticket shows the busy state while `model.state` is "accepting". */
   onAccept?: () => void;
+  /** A small control beside the principal, and what it opens under the terms (the shop's early repayment). */
+  principalAction?: ReactNode;
+  principalPanel?: ReactNode;
   /** A sale this browser submitted, not yet in a block: its holdback shows as pending cells. */
   pendingHoldback?: bigint;
   /** Fixed clock (unix seconds) for previews and tests; otherwise the browser's, ticking. */
@@ -102,7 +105,7 @@ function useSteppedFill(repaid: bigint, owed: bigint) {
  * The Advance Ticket: an advance from the pool to a merchant, cut by a perforation. Terms above it; the repayment
  * meter and the offer barcode below.
  */
-export function AdvanceTicket({ model: m, onAccept, pendingHoldback, now: fixedNow }: Props) {
+export function AdvanceTicket({ model: m, onAccept, principalAction, principalPanel, pendingHoldback, now: fixedNow }: Props) {
   const isOffer = m.state === "offer" || m.state === "accepting";
   const now = useNow(fixedNow, isOffer ? 1000 : 60_000);
   const { shown, settled } = useSteppedFill(m.repaid, m.owed);
@@ -143,6 +146,7 @@ export function AdvanceTicket({ model: m, onAccept, pendingHoldback, now: fixedN
             <span className={`${s.principalValue} ah-display`}>
               {back(m.principal, "headline")}
               <span className={s.unit}>tUSD8</span>
+              {principalAction && <span className={s.principalAction}>{principalAction}</span>}
             </span>
           </div>
           <dl className={s.terms}>
@@ -151,6 +155,8 @@ export function AdvanceTicket({ model: m, onAccept, pendingHoldback, now: fixedN
             <Term label="Total owed" value={owedFmt(m.owed, "headline")} />
           </dl>
         </div>
+
+        {principalPanel}
 
         <div className={s.stamps}>
           <Chip variant={stampVariant}>{stampText}</Chip>
