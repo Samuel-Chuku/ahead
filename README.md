@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| Live app | **[ahead-sandy.vercel.app](https://ahead-sandy.vercel.app)** |
-| Simulator | [ahead-sandy.vercel.app/simulator](https://ahead-sandy.vercel.app/simulator): every rule on a chain in your tab, no wallet needed |
+| Live app | **[ahead.samu3l.online](https://ahead.samu3l.online)** (mirror: [ahead-sandy.vercel.app](https://ahead-sandy.vercel.app)) |
+| Simulator | [ahead.samu3l.online/simulator](https://ahead.samu3l.online/simulator): every rule on a chain in your tab, no wallet needed |
 | Agent API | [api.ahead.samu3l.online/health](https://api.ahead.samu3l.online/health) |
 | Demo video | _added when recorded_ |
 | Contracts | [AheadPool](https://explorer-test.qday.info/address/0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA) · [AheadCheckout](https://explorer-test.qday.info/address/0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037), source verified on Aevum testnet |
@@ -37,6 +37,20 @@ repayment happens at the moment of sale. Lenders fund the pool and earn the fee.
 
 The agent can never move money. It can only sign offers, and the pool contract enforces hard limits on what a
 signed offer may contain. A stolen agent key does bounded damage, and the owner shuts it off with one transaction.
+
+## Where each judging criterion shows
+
+| Criterion | Where to see it |
+|---|---|
+| **User experience** | One-click gasless checkout (`/shop`): the buyer signs once, pays no gas, and sees the split before paying. A wallet strip on every page says which wallet the site acts for, its balance and its shop. Every error is in plain words, inside the panel that failed (`This offer expired before it reached a block. Request a new one.`). Works from 360px, light and dark |
+| **Narrative and demo** | The problem with sourced figures (above), the [demo video](#ahead), and [How to test](#how-to-test): a 3-minute browser walkthrough and a terminal one |
+| **Verifiable on chain** | Every sale, advance and repayment in the app links to its transaction on the explorer. Open any repayment (Lend page, a shop's ledger, or your purchases on `/shop`) to trace it to the sale that paid it, split into principal and fee. The agent's decision log names the block it read |
+| **Documentation** | [Architecture](#how-it-works), [environment variables](#environment-variables), [testnet addresses](#live-on-aevum-testnet), [reproduction](#run-it-locally), [platform integration](#platform-integration), [API with examples](#agent-api), [known limits](#known-limits), [roadmap](#business-model-and-roadmap) |
+| **Innovation** | Revenue-based financing inside the checkout: repayment happens in the same transaction as the sale, so there is no schedule to miss. An agent underwrites from public sales history, traces who funded the buyers to catch wash trading, and can only sign offers a contract checks against hard limits |
+| **Platform integration** | tUSD8's EIP-3009 `receiveWithAuthorization` for gasless one-signature payments, EIP-712 offers bound to chain and pool, a scoped and expiring agent key with spend caps enforced on chain, the `@aevum-kit/aevum` package, the Blockscout API. See [Platform integration](#platform-integration) |
+| **Code quality** | 108 contract tests (fuzzed conservation, invariants, reentrancy, replay), agent tests for retries, reorgs, circuit breaker and idempotent offers, a simulator that runs the real contracts and agent code with 10 invariants, and Slither. See [Tests](#tests) |
+| **Real-world utility** | Small shops that already take stablecoins, with no credit history a bank reads. Lenders earn the fee. See [Business model and roadmap](#business-model-and-roadmap) |
+| **Safety and controls** | Least privilege (the agent only signs), a 14-day agent permission, per-shop, per-day and total spend caps, instant `revokeAgent`, a pause that keeps repayments and withdrawals open, and an LLM that only writes explanations and can't change a number. See [What the agent can and cannot do](#what-the-agent-can-and-cannot-do) |
 
 ---
 
@@ -119,6 +133,7 @@ The full local run (a fork of Aevum, demo wallets, sales, the agent and the web 
 
 ## Contents
 
+- [Where each judging criterion shows](#where-each-judging-criterion-shows)
 - [How to test](#how-to-test)
 - [Live on Aevum testnet](#live-on-aevum-testnet)
 - [How it works](#how-it-works)
@@ -126,6 +141,9 @@ The full local run (a fork of Aevum, demo wallets, sales, the agent and the web 
 - [What the agent can and cannot do](#what-the-agent-can-and-cannot-do)
 - [How the underwriter decides](#how-the-underwriter-decides)
 - [Agent API](#agent-api)
+- [Platform integration](#platform-integration)
+- [Environment variables](#environment-variables)
+- [Business model and roadmap](#business-model-and-roadmap)
 - [Project layout](#project-layout)
 - [Run it locally](#run-it-locally)
 - [Tests](#tests)
@@ -234,12 +252,16 @@ A Next.js app in [`web/`](web) with a landing page and six app pages, all readin
 
 | Page | Who it is for | What it shows |
 |---|---|---|
-| `/shop` | Buyer | A demo shop. The buyer signs one EIP-3009 authorization and the app's relayer (`/api/relay`) submits it, so the buyer pays no gas |
+| `/shop` | Buyer | Any shop on the checkout (Mama's Provisions by default). The buyer signs one EIP-3009 authorization and the app's relayer (`/api/relay`) submits it, so the buyer pays no gas. **Your purchases** lists everything the connected wallet bought, from which shop, and whether each purchase repaid that shop's advance, with the same sale tree as the Lend page |
 | `/sell` | Merchant | The connected wallet's own merchant page, with **Request offer** and **Accept** |
-| `/merchants/<address>` | Anyone | Any shop's merchant page: the Advance Ticket (offer terms, or the open advance filling from real sales until Repaid), tier ladder, active days and the sales ledger. Read-only unless the connected wallet is that shop |
+| `/merchants/<address>` | Anyone | Any shop's merchant page: the Advance Ticket (offer terms, or the open advance filling from real sales until Repaid), tier ladder, active days and the sales ledger, where each sale's **+ back** chip opens its repayment tree (pool share as principal and fee, the rest to the shop). Read-only unless the connected wallet is that shop |
 | `/lend` | Lender | Pool cash, outstanding principal and share price; deposit and withdraw; the pool's ledger with every repayment split into principal and fee |
 | `/agent` | Anyone | The underwriter's public decision log: features, terms or decline reasons, the rationale, and the acceptance transaction |
 | `/simulator` | Anyone | "Try to break Ahead": 30 tries, with the cheats grouped into five families of sub-options, each running one attempt (ask, cheat, revoke, pause, wait) on an in-tab EVM with the real `AheadPool`/`AheadCheckout` bytecode and the agent's own `decide()`, feature maths and offer signing. Each answer is a card: offer, declined (with the reason) or blocked by the contract (with the rule). 10 safety invariants checked after every step. Nothing touches Aevum |
+
+Every page opens with a thin wallet strip: the connected wallet's address (copy, explorer link), the network, its
+tUSD8 balance, its shop if it is one, and a link to its purchases. Disconnected, it says everything reads without a
+wallet and offers Connect.
 
 The home page (`/`) is the landing: it replays the Ahead loop on the Advance Ticket from the demo merchant's real
 sales on Aevum, sets out the research behind the product with every figure linked to its source, works through how
@@ -346,12 +368,95 @@ The agent listens on port 8787 inside its container.
 | `GET /merchants/:address/sales?limit=&before=` | The merchant's sales, newest first: order, payer, amount, holdback and transaction. Up to 100 per page; `next` is the cursor for the page after |
 | `GET /merchants/:address/advance` | The merchant's latest advance: terms, amount repaid and remaining, status, the acceptance transaction, and every repayment with the sale that made it. `null` if it never had one |
 | `GET /merchants/:address/days?days=` | Sales and their volume per UTC day for the last 1 to 90 days (35 by default), counting only sales of at least 0.01 tUSD8 |
+| `GET /payers/:address/purchases?limit=&before=` | What one wallet bought through the checkout, newest first: the shop each purchase paid and, if that shop had an advance open, the repayment it made (advance, amount, principal and fee). Paged like the sales |
 | `GET /pool?limit=` | The pool's ledger, newest first (deposits, withdrawals, advances paid out, repayments), and totals over its whole history, including what came back through sales split into principal and fee income exactly as the pool splits it |
 
-`/decisions`, `/pool` and the three merchant reads include `asOfBlock`, the last block the indexer has fully read, and serve
+Every sale row (`/merchants/:address/sales`, `/payers/:address/purchases`) carries `repayment`: the advance its holdback
+repaid and the principal and fee parts, or `null` when no advance was open.
+
+Examples, against the live agent:
+
+```bash
+curl -s https://api.ahead.samu3l.online/health
+# {"safeHead":5349584,"cursors":{"ahead":5349584,"tusd8":5349584},"lag":0,"status":"ok","agent":"ok"}
+
+# Mama's Provisions: its current advance, every repayment tied to the sale that made it
+curl -s https://api.ahead.samu3l.online/merchants/0x93abb2B23159f3180257BEa2e35a46BAE18574d7/advance
+
+# What a buyer bought, and which purchases repaid an advance
+curl -s "https://api.ahead.samu3l.online/payers/0x87DAA11c060F480ad38d5367771D1C151C652223/purchases?limit=5"
+
+# The latest decision: features read, terms or decline reasons, rationale, the block it read
+curl -s "https://api.ahead.samu3l.online/decisions?limit=1"
+```
+
+`/decisions`, `/pool`, the purchases and the three merchant reads include `asOfBlock`, the last block the indexer has fully read, and serve
 nothing from past it. The merchant reads are limited to 240 a minute per IP, since the web app polls them.
 Offer requests are limited to 3 an hour per merchant and 30 an hour in total. Bodies over 4 KB are refused, every
 body is validated, and browsers are allowed only from the configured origins. Logs redact secret fields.
+
+---
+
+## Platform integration
+
+How each piece of the QDay Aevum stack is used, and what it constrains.
+
+| Piece | How Ahead uses it | Constraint |
+|---|---|---|
+| **Aevum testnet** (chain 44005) | Both contracts live here; every sale, advance and repayment is an Aevum transaction. The agent indexes the chain itself through the RPC, two blocks behind the head, and rewinds a margin on every restart in case of a reorg | One public RPC: the agent caps its own request rate and opens a circuit breaker when it fails |
+| **tUSD8 and EIP-3009** | The buyer signs one `ReceiveWithAuthorization` message. `AheadCheckout.payWithAuthorization` pulls the payment and, in the same call, sends the holdback to the pool (`AheadPool.repay`) and the rest to the shop. A relayer submits it, so the buyer needs no tQDAY for gas | The relayer is a server wallet with a daily transaction cap and a per-IP limit |
+| **EIP-712** | Offers are typed data with domain `"Ahead"`, bound to the chain ID and the pool address, with a nonce and a 1-hour lifetime. Offer requests (`"Ahead Offers"`) and shop profiles (`"Ahead Shops"`) are signed by the shop's own wallet | Wallets show the typed data; the app explains it in plain words next to the button |
+| **Scoped, expiring agent key** | `setAgent` gives the agent key a 14-day permission; `revokeAgent` ends it at once. The key can only sign offers, and `acceptOffer` checks each one against per-shop, per-day and total caps and fee, holdback and term bounds | The key is an externally owned account (`ECDSA.recover`), so a smart-account agent is a roadmap item |
+| **`@aevum-kit/aevum`** | Chain config, ABIs, EIP-3009 helpers and the deployment addresses, shared by the contracts' scripts, the agent and the web app | |
+| **Blockscout explorer** | Every amount links to its transaction. The Agent page reads the owner's control actions (revoke, set, pause) from the explorer API, so the audit trail is the chain's own | Explorer links exist only on Aevum testnet, not on a local fork |
+| **QDay faucet** | Linked from every page, for tQDAY and tUSD8 | Testnet only |
+| **NEAR AI Cloud** | Writes the decision's plain-language rationale. The terms come from a fixed policy; a rationale that misstates them is thrown away for a template, so the model can't change a number, and text in the request can't steer an offer | Without a key every rationale is the template |
+
+---
+
+## Environment variables
+
+The full lists, with defaults, are in [`agent/.env.example`](agent/.env.example) and [`web/.env.example`](web/.env.example).
+
+| Variable | Where | What it does |
+|---|---|---|
+| `RPC_URL`, `CHAIN_ID` | agent | The chain to index and sign for (`https://rpc-test.qday.info`, `44005`) |
+| `TOKEN_ADDRESS`, `POOL_ADDRESS`, `CHECKOUT_ADDRESS`, `DEPLOY_BLOCK` | agent | Override the deployment (defaults come from `packages/aevum/src/addresses.ts`) |
+| `AGENT_PRIVATE_KEY` | agent | The offer-signing key. Without it the service only indexes and offers are refused. Never logged |
+| `NEARAI_API_KEY`, `NEARAI_MODEL` | agent | The rationale writer. Optional |
+| `CORS_ORIGINS`, `TRUSTED_IP_HEADER` | agent | Browser origins allowed to call the API; the header with the client IP behind a proxy |
+| `DB_PATH`, `PORT`, `LOG_LEVEL`, `ERRORS_LOG`, `DISCORD_WEBHOOK_URL` | agent | Storage, port, logs and optional alerts |
+| `CONFIRMATIONS`, `REORG_MARGIN`, `RPC_TIMEOUT_MS`, `RPC_RETRIES`, `BREAKER_FAILURES` | agent | Sync safety and RPC resilience (defaults 2, 20, 10 s, 3, 5) |
+| `NEXT_PUBLIC_NETWORKS` | web | `aevum`, `fork` or `local`; the first is the default |
+| `NEXT_PUBLIC_CHECKOUT_AEVUM` | web | The checkout address |
+| `NEXT_PUBLIC_AGENT_URL` | web | The agent API (`https://api.ahead.samu3l.online`) |
+| `NEXT_PUBLIC_MERCHANT_GOOD`, `NEXT_PUBLIC_MERCHANT_WASH` | web | The two demo shops, named on screen |
+| `NEXT_PUBLIC_DEMO_VIDEO_URL`, `NEXT_PUBLIC_WC_PROJECT_ID` | web | Optional: the demo video link, WalletConnect |
+| `RELAYER_PRIVATE_KEY`, `RELAYER_DAILY_TX_LIMIT` | web, server only | The gasless relayer's test wallet and its daily cap |
+
+---
+
+## Business model and roadmap
+
+**Who it is for.** Small shops that already take stablecoin payments and have no credit history a bank will read,
+starting where the finance gap is widest (Nigeria and other emerging markets, see [The problem](#the-problem)).
+
+**How it earns.** The shop pays one flat fee per advance (3% to 12%, by tier), taken only from sales. Today the
+whole fee goes to lenders. In production a protocol share of the fee (for example a fifth) funds the agent and the
+checkout; lenders keep the rest. There is no fee on the checkout itself, so a shop has no reason to route around it.
+
+**How it reaches shops.** Through the checkout: any payment app, marketplace or point-of-sale that settles in
+stablecoins can embed `AheadCheckout`, and its shops become eligible as their sales build up. The payment provider
+earns a referral share of the fee, the way card processors are paid for Stripe and Shopify Capital.
+
+**Roadmap to mainnet**
+
+1. Owner as a multisig or QDay smart account, with a timelock on `setLimits`.
+2. The agent key as a smart-account session key with its own spending limit, instead of an externally owned account.
+3. Merchant identity at the QDay level, so a shop can't take an advance and move its sales to another checkout.
+4. Multi-hop wash detection (follow funding through intermediaries), and sales from other checkouts as history.
+5. An audit of both contracts, then mainnet with caps raised in steps as repayment data builds up.
+6. Repeat advances that grow with each one repaid on time, and lender tranches by tier.
 
 ---
 
