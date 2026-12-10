@@ -19,7 +19,7 @@ AMOUNT      ?= 100
 # `make fork` runs under its own chain ID so wallets and signatures never mix it up with the real testnet.
 FORK_CHAIN  := 440050
 
-.PHONY: help install build test test-fork check anvil fork deploy-local deploy-fork deploy-aevum mint deal slither dev
+.PHONY: help install build test test-fork check anvil fork deploy-local deploy-fork deploy-aevum deploy-account mint deal slither dev
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36mmake %-14s\033[0m %s\n", $$1, $$2}'
@@ -70,6 +70,12 @@ deploy-aevum: ## Deploy Ahead to Aevum testnet. Needs ACCOUNT=<keystore name> an
 	@test -n "$(ACCOUNT)" || (echo "Set ACCOUNT=<name>. Create one with: cast wallet import <name> --interactive" && exit 1)
 	@test -n "$(AGENT_ADDRESS)" || (echo "Set AGENT_ADDRESS=<the agent's address>." && exit 1)
 	cd contracts && forge script script/Deploy.s.sol --rpc-url $(AEVUM_RPC) --broadcast --legacy --account $(ACCOUNT)
+
+POOL_ADDRESS ?= 0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA
+deploy-account: ## Pool owner -> ERC-4337 smart account with a watchdog session. ACCOUNT=<owner keystore> WATCHDOG=<address>
+	@test -n "$(ACCOUNT)" || (echo "Set ACCOUNT=<keystore name> (the pool's current owner)." && exit 1)
+	@test -n "$(WATCHDOG)" || (echo "Set WATCHDOG=<the watchdog session key's address>." && exit 1)
+	cd contracts && POOL_ADDRESS=$(POOL_ADDRESS) WATCHDOG=$(WATCHDOG) forge script script/DeployAccount.s.sol --rpc-url $(AEVUM_RPC) --broadcast --legacy --account $(ACCOUNT)
 
 mint: ## `make anvil` only: mint AMOUNT MockUSD8 to TO. Needs CHECKOUT=<AheadCheckout address>
 	@test -n "$(TO)" -a -n "$(CHECKOUT)" || (echo "Usage: make mint TO=0x... CHECKOUT=0x... [AMOUNT=100]" && exit 1)
