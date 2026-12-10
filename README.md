@@ -622,6 +622,14 @@ AheadCheckout had no findings.
 
 ## Known limits
 
+- **Smart accounts go further than we took them.** The pool's owner is an ERC-4337 smart account with a scoped
+  watchdog session, but the offer-signing agent still signs with a plain key: the live pool checks offers with
+  `ECDSA.recover`. A pool version that also accepts smart-account (ERC-1271) signatures would let the underwriter
+  itself be a session key, with its own on-chain spending limit per session, and the same pattern would fit lenders
+  (a keeper session that may only deposit, within a daily cap) and merchants (a session that may only accept offers
+  within terms the shop set). We knew this was possible and that it would make Ahead stronger, but the challenge
+  window didn't leave time to explore it. Until then the agent's key is bounded by the pool itself: per-shop,
+  per-day and total caps, a 14-day permission, instant revocation, and the watchdog.
 - **A merchant can avoid the holdback** by sending customers to a different checkout. Advances are sized at a
   fraction of organic volume, delinquency is flagged publicly, and a write-off is a permanent decline. Closing this
   fully needs merchant identity at the QDay level. Stripe Capital accepts the same exposure with merchants who could
