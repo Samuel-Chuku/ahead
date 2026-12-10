@@ -3,112 +3,172 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useAccount } from "wagmi";
+import { Button } from "@/components/ahead/Button";
 import { Chip } from "@/components/ahead/Chip";
 import { TxRef } from "@/components/ahead/TxRef";
 import { ChevronGlyph } from "@/components/ahead/glyphs";
 import { SaleTree, saleTreeRow } from "@/components/lend/SaleTree";
 import l from "@/components/lend/Lend.module.css";
-import m from "@/components/merchant/Merchant.module.css";
 import { Empty, Loading, Panel, RegionError } from "@/components/merchant/Region";
 import type { Purchase } from "@/lib/agent";
-import { back, clock, exact, shortAddress, weekdayDayMonth, withUnit } from "@/lib/format";
+import { back, clock, dayMonth, exact, shortAddress, withUnit } from "@/lib/format";
+import { filterPurchases, pageOf, purchaseTotals, type PurchaseFilter } from "@/lib/purchases";
 import { usePurchases, useShopName } from "@/lib/useAgent";
 import s from "./Shop.module.css";
 
-const day = (t: number) => Math.floor(t / 86_400);
+const keyOf = (r: Purchase) => `${r.txHash}:${r.logIndex}`;
 
 /**
- * The connected wallet's own purchases through the Ahead checkout, newest first: which shop each one paid, and
- * whether it repaid that shop's advance. A purchase that did opens the same tree as the Lend page (the sale, the
- * share that went to the pool as principal and fee, the rest to the shop); one made while the shop had no
- * advance went to the shop in full.
+ * The connected wallet's own purchases through the Ahead checkout: its totals on one side, and a short page of
+ * purchases on the other, newest first. A purchase that repaid its shop's advance carries the lime chip, which
+ * opens the same tree as the Lend page.
  */
 export function PurchasesPanel({ index, payer }: { index: string; /** Show this wallet instead of the connected one. */ payer?: string }) {
   const { address: connected } = useAccount();
   const address = payer ?? connected;
   const q = usePurchases(address);
-  const [open, setOpen] = useState<string | null>(null);
 
   let body;
-  let right = null;
   if (!address) body = <Empty>Connect a wallet to see what it bought here, and which of those purchases repaid a shop&apos;s advance.</Empty>;
   else if (q.isPending) body = <Loading heights={[48, 48, 48]} />;
   else if (q.isError && !q.data) body = <RegionError error={q.error} onRetry={() => q.refetch()} />;
-  else {
-    const rows = q.data!.purchases;
-    const repaying = rows.filter((r) => r.repayment);
-    const toPool = repaying.reduce((t, r) => t + BigInt(r.repayment!.amount), 0n);
-    const spent = rows.reduce((t, r) => t + BigInt(r.amount), 0n);
-    right = (
-      <>
-        {rows.length} {rows.length === 1 ? "purchase" : "purchases"} · <span className="ah-case">tUSD8</span>
-      </>
-    );
-    body =
-      rows.length === 0 ? (
-        <Empty>
-          This wallet hasn&apos;t bought anything through the Ahead checkout yet. Your first order above lands here, with the shop it paid and
-          whether it repaid an advance.
-        </Empty>
-      ) : (
-        <>
-          <p className={s.purchaseSummary}>
-            {withUnit(back(spent, "headline"))} spent at {new Set(rows.map((r) => r.merchant)).size}{" "}
-            {new Set(rows.map((r) => r.merchant)).size === 1 ? "shop" : "shops"}.{" "}
-            {repaying.length > 0 ? (
-              <>
-                {repaying.length} of {rows.length} repaid a shop&apos;s advance:{" "}
-                <span title={withUnit(exact(toPool))}>{withUnit(back(toPool, "ledger"))}</span> went back to the pool.
-              </>
-            ) : (
-              <>None repaid an advance: those shops had no advance open, so each sale went to the shop in full.</>
-            )}
-          </p>
-          <div className={m.rows}>
-            {rows.map((r, i) => (
-              <PurchaseRow
-                key={`${r.txHash}:${r.logIndex}`}
-                r={r}
-                first={i === 0 || day(rows[i - 1]!.blockTime) !== day(r.blockTime)}
-                open={open === `${r.txHash}:${r.logIndex}`}
-                onToggle={() => setOpen(open === `${r.txHash}:${r.logIndex}` ? null : `${r.txHash}:${r.logIndex}`)}
-              />
-            ))}
-          </div>
-          {q.data!.next && <p className={`${m.more} ah-label`}>Showing the latest {rows.length} purchases</p>}
-        </>
-      );
-  }
+  else if (q.data!.purchases.length === 0) body = <Empty>No purchases yet. Your first order above lands here.</Empty>;
+  else body = <Purchases key={address} all={q.data!.purchases} more={Boolean(q.data!.next)} />;
 
   return (
-    <Panel index={index} title="Your purchases" right={right}>
+    <Panel index={index} title="Your purchases" right={<>Amounts in <span className="ah-case">tUSD8</span></>}>
       {body}
     </Panel>
   );
 }
 
-function PurchaseRow({ r, first, open, onToggle }: { r: Purchase; first: boolean; open: boolean; onToggle: () => void }) {
+function Purchases({ all, more }: { all: Purchase[]; /** The wallet has older purchases than these. */ more: boolean }) {
+  const [filter, setFilter] = useState<PurchaseFilter>("all");
+  const [shop, setShop] = useState("all");
+  const [at, setAt] = useState(0);
+  const [open, setOpen] = useState<string | null>(null);
+
+  const t = purchaseTotals(all);
+  const matching = filterPurchases(all, filter, shop);
+  const page = pageOf(matching, at);
+  const go = (n: number) => {
+    setAt(n);
+    setOpen(null);
+  };
+  const filters: [PurchaseFilter, string, number][] = [
+    ["all", "All", t.count],
+    ["repaid", "Repaid an advance", t.repaidCount],
+    ["shop", "All to the shop", t.count - t.repaidCount],
+  ];
+
+  return (
+    <div className={s.purchases}>
+      <dl className={s.buyTotals}>
+        <div>
+          <dt className="ah-label">{more ? `Spent, last ${t.count}` : "Spent"}</dt>
+          <dd className={s.buySpent} title={withUnit(exact(t.spent))}>
+            {back(t.spent, "headline")}
+          </dd>
+        </div>
+        {t.toPool > 0n && (
+          <div>
+            <dt className="ah-label">Repaid shops&apos; advances</dt>
+            <dd title={withUnit(exact(t.toPool))}>
+              <Chip variant="repaid">+{back(t.toPool, "ledger")}</Chip>
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      <div className={s.buyList}>
+        {((t.repaidCount > 0 && t.repaidCount < t.count) || t.shops.length > 1) && (
+          <div className={s.buyBar}>
+            {t.repaidCount > 0 && t.repaidCount < t.count && (
+              <div className={s.buyFilters} role="group" aria-label="Filter purchases">
+                {filters.map(([f, label, n]) => (
+                  <Button
+                    key={f}
+                    size="small"
+                    kind={filter === f ? "ticket" : "outline"}
+                    aria-pressed={filter === f}
+                    onClick={() => {
+                      setFilter(f);
+                      go(0);
+                    }}
+                  >
+                    {label} · {n}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {t.shops.length > 1 && (
+              <select
+                className={s.buyShop}
+                aria-label="Shop"
+                value={shop}
+                onChange={(e) => {
+                  setShop(e.target.value);
+                  go(0);
+                }}
+              >
+                <option value="all">All shops</option>
+                {t.shops.map((a) => (
+                  <ShopOption key={a} address={a} />
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+
+        {page.rows.length === 0 ? (
+          <Empty>No purchases match this filter.</Empty>
+        ) : (
+          page.rows.map((r) => (
+            <PurchaseRow key={keyOf(r)} r={r} open={open === keyOf(r)} onToggle={() => setOpen(open === keyOf(r) ? null : keyOf(r))} />
+          ))
+        )}
+
+        {page.pages > 1 && (
+          <div className={s.buyFoot}>
+            <span className="ah-label">
+              {page.from}–{page.to} of {matching.length}
+            </span>
+            <div className={s.buyFilters}>
+              <Button size="small" kind="outline" disabled={page.page === 0} onClick={() => go(page.page - 1)}>
+                Newer
+              </Button>
+              <Button size="small" kind="outline" disabled={page.page === page.pages - 1} onClick={() => go(page.page + 1)}>
+                Older
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ShopOption({ address }: { address: string }) {
+  const name = useShopName(address);
+  return <option value={address}>{name ?? shortAddress(address)}</option>;
+}
+
+function PurchaseRow({ r, open, onToggle }: { r: Purchase; open: boolean; onToggle: () => void }) {
   const name = useShopName(r.merchant) ?? shortAddress(r.merchant);
   const tree = saleTreeRow(r);
   const treeId = `purchase-tree-${r.txHash.slice(2, 14)}-${r.logIndex}`;
   const repaid = r.repayment ? BigInt(r.repayment.amount) : 0n;
   return (
-    <div>
-      {first && <div className={`${m.dateRow} ah-label`}>{weekdayDayMonth(r.blockTime)}</div>}
-      <div className={m.row}>
-        <span className={m.time}>{clock(r.blockTime)}</span>
-        <span className={m.desc}>
-          <Link href={`/merchants/${r.merchant}`}>{name}</Link>
-          {r.repayment ? ` · advance #${r.repayment.advanceId}` : " · no advance open"}
-          <span className={m.mobileRef}>
-            <TxRef hash={r.txHash} compact />
-          </span>
+    <div className={s.buyItem}>
+      <div className={s.buyRow}>
+        <Link href={`/merchants/${r.merchant}`} className={s.buyName}>
+          {name}
+        </Link>
+        <span className={s.buyWhen} title={`${clock(r.blockTime)} UTC`}>
+          {dayMonth(r.blockTime)} · {clock(r.blockTime).slice(0, 5)}
         </span>
-        <span className={m.amount} title={withUnit(exact(BigInt(r.amount)))}>
-          {back(BigInt(r.amount), "ledger")}
-        </span>
-        <span className={m.back}>
-          {tree ? (
+        <span className={s.buyBack}>
+          {tree && (
             <button
               type="button"
               className={l.feeBtn}
@@ -123,15 +183,20 @@ function PurchaseRow({ r, first, open, onToggle }: { r: Purchase; first: boolean
               </span>
               <span className="ah-sr">{open ? "Hide" : "Show"} where this purchase went</span>
             </button>
-          ) : (
-            <span className="ah-label">To the shop</span>
           )}
         </span>
-        <span className={m.link}>
+        <span className={s.buyAmount} title={withUnit(exact(BigInt(r.amount)))}>
+          {back(BigInt(r.amount), "ledger")}
+        </span>
+        <span className={s.buyLink}>
           <TxRef hash={r.txHash} compact />
         </span>
       </div>
-      {open && tree && <SaleTree row={tree} id={treeId} shop={name} />}
+      {open && tree && (
+        <div className={s.buyTree}>
+          <SaleTree row={tree} id={treeId} shop={name} />
+        </div>
+      )}
     </div>
   );
 }
