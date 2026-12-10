@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS sales (
   PRIMARY KEY (tx_hash, log_index)
 );
 CREATE INDEX IF NOT EXISTS sales_merchant_time ON sales (merchant, block_time);
+CREATE INDEX IF NOT EXISTS sales_payer_block ON sales (payer, block_number);
 
 -- Every address a merchant has received with: the merchant itself and each payout address
 -- (MerchantRegistered, PayoutChanged). from_block is when it was first seen.

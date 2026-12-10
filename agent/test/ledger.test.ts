@@ -238,6 +238,38 @@ describe("GET /pool", () => {
     expect(await s.get(`/pool?limit=101`)).toMatchObject({ status: 400, body: { error: "invalid_limit" } });
   });
 
+  it("each sale carries the repayment it made, and a buyer's purchases list every shop it paid", async () => {
+    const c = chain();
+    accept(c, at(31), 1n, M, 1_000_000n, 60_000n);
+    c.paid(at(31), OTHER, P[0]!, 40_000n); // a shop with no advance: nothing repaid
+    const s1 = c.repayingSale(at(32), M, P[0]!, 80_000n, 8_000n, 1n, 1_052_000n);
+    c.paid(at(33), M, P[1]!, 70_000n); // another buyer
+    const s = await served(c);
+
+    type Rep = { advanceId: string; amount: string; principalPart: string; feePart: string } | null;
+    const sales = await s.get<{ sales: { orderId: string; repayment: Rep }[] }>(`/merchants/${M}/sales`);
+    expect(sales.body.sales.map((x) => x.repayment)).toEqual([
+      null,
+      { advanceId: "1", amount: "8000", principalPart: "7547", feePart: "453" },
+    ]);
+
+    const mine = await s.get<{ asOfBlock: number; purchases: { merchant: string; amount: string; orderId: string; repayment: Rep }[]; next: string | null }>(
+      `/payers/${P[0]}/purchases`,
+    );
+    expect(mine.status).toBe(200);
+    expect(mine.body.purchases.map((x) => [x.merchant, x.amount, x.repayment?.amount ?? null])).toEqual([
+      [M.toLowerCase(), "80000", "8000"],
+      [OTHER.toLowerCase(), "40000", null],
+    ]);
+    expect(mine.body.purchases[0]!.orderId).toBe(s1.orderId.toLowerCase());
+    expect(mine.body.next).toBeNull();
+    const paged = await s.get<{ purchases: unknown[]; next: string | null }>(`/payers/${P[0]}/purchases?limit=1`);
+    expect(paged.body.purchases).toHaveLength(1);
+    expect(paged.body.next).not.toBeNull();
+    expect(await s.get(`/payers/not-an-address/purchases`)).toMatchObject({ status: 400, body: { error: "invalid_address" } });
+    expect((await s.get<{ purchases: unknown[] }>(`/payers/${addr(0x4242)}/purchases`)).body.purchases).toEqual([]);
+  });
+
   it("a prepayment has no sale; a plain sale in another transaction is never tied to it", async () => {
     const c = chain();
     accept(c, at(31), 1n, M, 1_000_000n, 60_000n);

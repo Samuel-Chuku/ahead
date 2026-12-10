@@ -21,7 +21,7 @@ export interface AppDeps {
   underwriter?: Pick<Underwriter, "requestOffer" | "currentOffer" | "decisions" | "preview">;
   verifier?: RequestVerifier;
   /** The read-only routes (a merchant's sales, advance and days; the pool's ledger) are mounted only when a ledger is given. */
-  ledger?: Pick<Ledger, "sales" | "advance" | "days" | "pool">;
+  ledger?: Pick<Ledger, "sales" | "advance" | "days" | "pool" | "purchases">;
   /** The shop directory and shop names (GET /merchants, POST /merchants/:address/profile); mounted with the ledger. */
   shops?: Pick<Shops, "list" | "saveProfile">;
   /** Browser origins allowed to call the API (the web app). Requests from any other Origin get 403. */
@@ -132,6 +132,18 @@ export function createApp(deps: AppDeps | Pick<Indexer, "health">): Hono {
         const before = rawBefore === undefined ? undefined : parseCursor(rawBefore);
         if (before === null) return json(c, { error: "invalid_cursor" }, 400);
         return ledger.sales(merchant, asOf, { limit: l.data, before });
+      }),
+    );
+
+    // What one wallet bought, from which shop, and whether each purchase repaid that shop's advance.
+    app.get("/payers/:address/purchases", (c) =>
+      read(c, async (payer, asOf) => {
+        const l = limit.safeParse(c.req.query("limit") ?? undefined);
+        if (!l.success) return json(c, { error: "invalid_limit" }, 400);
+        const rawBefore = c.req.query("before");
+        const before = rawBefore === undefined ? undefined : parseCursor(rawBefore);
+        if (before === null) return json(c, { error: "invalid_cursor" }, 400);
+        return ledger.purchases(payer, asOf, { limit: l.data, before });
       }),
     );
 

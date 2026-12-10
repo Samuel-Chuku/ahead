@@ -24,6 +24,21 @@ export interface SaleRow extends TxRef {
   payer: string;
   amount: string;
   holdback: string;
+  /** The advance repayment this sale's holdback made (same transaction), split as the pool split it; null if none. */
+  repayment: SaleRepayment | null;
+}
+
+/** What a sale's holdback repaid: which advance, how much, and the principal and fee parts of it. */
+export interface SaleRepayment {
+  advanceId: string;
+  amount: string;
+  principalPart: string;
+  feePart: string;
+}
+
+/** A sale seen from the buyer's side: the shop it was paid to, and what (if anything) it repaid. */
+export interface PurchaseRow extends SaleRow {
+  merchant: string;
 }
 
 export interface Repayment extends TxRef {
@@ -134,6 +149,8 @@ export function parseCursor(s: string): { block: number; logIndex: number } | nu
 
 export class Ledger {
   private readonly times = new Map<number, number>();
+  /** The pool's full history for one as-of block: the web app polls, so it is computed once per block. */
+  private poolCache: { asOf: number; value: Promise<{ totals: PoolActivity["totals"]; rows: PoolRow[] }> } | null = null;
 
   constructor(
     private readonly store: Store,
@@ -158,10 +175,47 @@ export class Ledger {
         LIMIT ?`,
       [merchant.toLowerCase(), asOfBlock, before.block, before.block, before.logIndex, o.limit + 1],
     );
-    const more = rows.length > o.limit;
-    const page = more ? rows.slice(0, o.limit) : rows;
+    return this.page(rows, o.limit, asOfBlock);
+  }
+
+  /**
+   * Everything one wallet bought through the checkout up to `asOfBlock`, newest first, with the shop each sale went
+   * to and the repayment it made (if the shop had an advance open). Paged like `sales`.
+   */
+  async purchases(
+    payer: string,
+    asOfBlock: number,
+    o: { limit: number; before?: { block: number; logIndex: number } },
+  ): Promise<{ purchases: PurchaseRow[]; next: string | null }> {
+    const before = o.before ?? { block: asOfBlock + 1, logIndex: 0 };
+    const rows = await this.store.query<PurchaseRow>(
+      `SELECT merchant, order_id AS orderId, payer, amount, holdback, block_number AS blockNumber, block_time AS blockTime,
+              tx_hash AS txHash, log_index AS logIndex
+         FROM sales
+        WHERE payer = ? AND block_number <= ?
+          AND (block_number < ? OR (block_number = ? AND log_index < ?))
+        ORDER BY block_number DESC, log_index DESC
+        LIMIT ?`,
+      [payer.toLowerCase(), asOfBlock, before.block, before.block, before.logIndex, o.limit + 1],
+    );
+    const { sales, next } = await this.page(rows, o.limit, asOfBlock);
+    return { purchases: sales, next };
+  }
+
+  /** Trims a query's limit+1 rows to a page, attaches each sale's repayment, and makes the next cursor. */
+  private async page<T extends Omit<SaleRow, "repayment">>(rows: T[], limit: number, asOfBlock: number) {
+    const more = rows.length > limit;
+    const page = more ? rows.slice(0, limit) : rows;
     const last = page[page.length - 1];
-    return { sales: page, next: more && last ? `${last.blockNumber}:${last.logIndex}` : null };
+    const bySale = new Map<string, SaleRepayment>();
+    if (page.some((r) => BigInt(r.holdback) > 0n)) {
+      for (const r of (await this.poolAll(asOfBlock)).rows) {
+        if (r.kind === "repaid" && r.sale)
+          bySale.set(`${r.txHash}:${r.sale.orderId}`, { advanceId: r.advanceId!, amount: r.amount, principalPart: r.principalPart!, feePart: r.feePart! });
+      }
+    }
+    const sales = page.map((r) => ({ ...r, repayment: bySale.get(`${r.txHash}:${r.orderId}`) ?? null }));
+    return { sales, next: more && last ? `${last.blockNumber}:${last.logIndex}` : null };
   }
 
   /** The merchant's most recent advance as of `asOfBlock`, with every repayment, or null if it never had one. */
@@ -257,6 +311,21 @@ export class Ledger {
    * payment that closes the advance, which returns whatever principal is left.
    */
   async pool(asOfBlock: number, limit: number): Promise<PoolActivity> {
+    const { totals, rows } = await this.poolAll(asOfBlock);
+    return { totals, rows: rows.slice(-limit).reverse() };
+  }
+
+  /** The pool's whole ledger as of a block, oldest first (cached for that block). */
+  private poolAll(asOfBlock: number): Promise<{ totals: PoolActivity["totals"]; rows: PoolRow[] }> {
+    if (this.poolCache?.asOf !== asOfBlock) {
+      const value = this.computePool(asOfBlock);
+      value.catch(() => (this.poolCache = null));
+      this.poolCache = { asOf: asOfBlock, value };
+    }
+    return this.poolCache.value;
+  }
+
+  private async computePool(asOfBlock: number): Promise<{ totals: PoolActivity["totals"]; rows: PoolRow[] }> {
     const events = await this.store.query<EventRow>(
       // A repayment's sale is the first Paid after it in the same transaction (the pool emits Repaid before the
       // checkout emits Paid). A prepayment has none.
@@ -308,7 +377,7 @@ export class Ledger {
       }
     }
     const totals = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.toString()])) as PoolActivity["totals"];
-    return { totals, rows: rows.reverse().slice(0, limit) };
+    return { totals, rows };
   }
 
   /** Block time with a one-entry cache: polling asks for the same block until the indexer moves. */
