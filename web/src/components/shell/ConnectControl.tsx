@@ -10,7 +10,7 @@ import { useNetwork } from "@/lib/network";
 import s from "./Shell.module.css";
 
 /** The connected wallet's tUSD8 balance on the app's network, refreshed every 15 seconds. */
-function useBalance() {
+export function useBalance() {
   const { address } = useAccount();
   const { net } = useNetwork();
   const token = useToken();

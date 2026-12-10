@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { Margin } from "@/components/shell/Margin";
 import { Rail } from "@/components/shell/Rail";
+import { WalletStrip } from "@/components/shell/WalletStrip";
 import shell from "@/components/shell/Shell.module.css";
 import { themeBootScript } from "@/components/shell/ThemeSwitch";
 import { Providers } from "./providers";
@@ -44,7 +45,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Providers>
           <Rail />
           <Margin />
-          <div className={shell.main}>{children}</div>
+          <div className={shell.main}>
+            <WalletStrip />
+            {children}
+          </div>
         </Providers>
       </body>
     </html>

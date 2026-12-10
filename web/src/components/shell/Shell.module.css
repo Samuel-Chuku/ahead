@@ -324,3 +324,54 @@
   .accountBar .accountBalance { color: var(--ah-ink-2); }
   .connectBar .connectNote { color: var(--ah-ink-2); }
 }
+
+/* ===== Wallet strip: one thin line at the top of every page, saying which wallet the site acts for ===== */
+.stripWrap { max-width: var(--ah-max); padding: var(--ah-s3) var(--ah-s8) 0; }
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s1) var(--ah-s3);
+  min-height: 40px;
+  padding: var(--ah-s2) var(--ah-s4);
+  background: var(--ah-sunk);
+  border-radius: var(--ah-r-control);
+  font-size: var(--ah-size-small);
+  line-height: var(--ah-lh-small);
+}
+.stripDot { width: 8px; height: 8px; border-radius: 50%; background: var(--ah-ink); }
+.stripSlot {
+  padding: 0 var(--ah-s2);
+  border: var(--ah-bw) dashed var(--ah-ink);
+  border-radius: var(--ah-r-chip);
+  font-family: var(--ah-font-mono);
+  font-size: var(--ah-size-label);
+}
+.stripText { color: var(--ah-ink-2); min-width: 0; }
+.stripAddr,
+.stripBalance {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-label);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stripLink { display: inline-flex; color: var(--ah-ink-2); }
+.stripSep { color: var(--ah-ink-2); }
+.stripSpacer { flex: 1; }
+.stripAction {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--ah-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.stripAction:focus-visible { outline: 2px solid var(--ah-ink); outline-offset: 2px; }
+@media (max-width: 959.98px) { .stripWrap { padding-inline: var(--ah-s4); } }
