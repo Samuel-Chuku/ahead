@@ -14,7 +14,7 @@ export interface TicketRepayment {
   /** Raw tUSD8 units. */
   amount: bigint;
   txHash: string;
-  /** The sale whose holdback made this repayment. */
+  /** The sale whose holdback made this repayment; null when the shop paid early from its wallet. */
   orderId: string | null;
   blockTime: number;
 }
@@ -100,15 +100,16 @@ export function paceLabel(m: TicketModel, now: number): string {
 
 /**
  * The projection at the right of the footnote: remaining ÷ average daily repaid over the last 7 days, as a date.
- * Never before 3 days of history.
+ * Never before 3 days of history. Early repayments count in what's left but not in the pace: they were a choice,
+ * not sales.
  */
 export function projection(m: TicketModel, now: number): string {
   if (m.acceptedAt === undefined) return "";
   const elapsed = now - m.acceptedAt;
   if (elapsed < 3 * DAY) return "Projection after 3 days of sales";
   const windowStart = now - 7 * DAY;
-  const recent = m.repayments.filter((r) => r.blockTime > windowStart).reduce((s, r) => s + r.amount, 0n);
-  if (recent === 0n) return "No repayments in the last 7 days";
+  const recent = m.repayments.filter((r) => r.orderId !== null && r.blockTime > windowStart).reduce((s, r) => s + r.amount, 0n);
+  if (recent === 0n) return "No sales repaid in the last 7 days";
   const window = BigInt(Math.min(7 * DAY, elapsed));
   const remaining = m.owed > m.repaid ? m.owed - m.repaid : 0n;
   // Seconds until repaid at this pace, rounded up: the date never comes earlier than the arithmetic says.

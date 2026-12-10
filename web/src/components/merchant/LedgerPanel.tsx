@@ -21,7 +21,7 @@ interface Row {
   desc: string;
   amount: bigint;
   /** A sale's holdback (lime only when > 0), or the advance going out. */
-  back: { kind: "holdback"; amount: bigint } | { kind: "out" } | null;
+  back: { kind: "holdback"; amount: bigint } | { kind: "out" } | { kind: "early" } | null;
   txHash: string;
   /** For a sale that repaid an advance: the same tree the Lend page opens (sale → pool → principal and fee, rest to the shop). */
   tree: TreeRow | null;
@@ -51,6 +51,22 @@ const fromAdvance = (a: Advance): Row => ({
   tree: null,
 });
 
+/** The advance's repayments that no sale made: the shop paid the pool from its own wallet. */
+const fromEarly = (a: Advance): Row[] =>
+  a.repayments
+    .filter((r) => r.orderId === null)
+    .map((r) => ({
+      key: `early:${r.txHash}:${r.logIndex}`,
+      time: r.blockTime,
+      block: r.blockNumber,
+      logIndex: r.logIndex,
+      desc: `Advance #${a.advanceId} repaid early`,
+      amount: BigInt(r.amount),
+      back: { kind: "early" },
+      txHash: r.txHash,
+      tree: null,
+    }));
+
 const day = (t: number) => Math.floor(t / 86_400);
 
 /** Rows shown in an open day before "Show all". */
@@ -73,7 +89,7 @@ function groupByDay(rows: Row[]): Group[] {
     let g = out[out.length - 1];
     if (!g || g.day !== day(r.time)) out.push((g = { day: day(r.time), rows: [], sales: 0, volume: 0n, holdback: 0n }));
     g.rows.push(r);
-    if (r.back?.kind !== "out") {
+    if (r.back?.kind !== "out" && r.back?.kind !== "early") {
       g.sales += 1;
       g.volume += r.amount;
     }
@@ -115,6 +131,8 @@ function LedgerRow({ r, shop, open, onToggle }: { r: Row; shop: React.ReactNode;
             <Chip variant="repaid">+{back(r.back.amount, "ledger")} back</Chip>
           ) : r.back?.kind === "out" ? (
             <span className="ah-label">Out</span>
+          ) : r.back?.kind === "early" ? (
+            <span className="ah-label">Paid early</span>
           ) : null}
         </span>
         <span className={s.link}>
@@ -159,11 +177,12 @@ export function LedgerPanel({ merchant, index }: { merchant: string; index: stri
     const a = adv.data?.advance;
     // The advance going out sits in the ledger in block order, if it falls within the page of sales shown.
     const oldest = all[all.length - 1];
-    if (a && (!oldest || a.accepted.blockNumber >= oldest.block || !sales.data!.next)) all.push(fromAdvance(a));
+    const onPage = (block: number) => !oldest || block >= oldest.block || !sales.data!.next;
+    if (a) all.push(...[fromAdvance(a), ...fromEarly(a)].filter((r) => onPage(r.block)));
     all.sort((x, y) => y.block - x.block || y.logIndex - x.logIndex);
 
-    const backCount = all.filter((r) => r.back?.kind === "holdback").length;
-    const rows = filter === "back" ? all.filter((r) => r.back?.kind === "holdback" || r.back?.kind === "out") : all;
+    const backCount = all.filter((r) => r.back?.kind === "holdback" || r.back?.kind === "early").length;
+    const rows = filter === "back" ? all.filter((r) => r.back !== null) : all;
     const groups = groupByDay(rows);
 
     if (all.length > 0)

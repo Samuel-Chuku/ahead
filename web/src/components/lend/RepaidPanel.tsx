@@ -18,7 +18,7 @@ const FIRST = 8;
 const PAGE = 20;
 
 /**
- * The lender's view of the one idea: what has come back to the pool through sales, the fee in it, and every
+ * The lender's view of the one idea: what has come back to the pool (from sales, or a shop paying early), the fee in it, and every
  * Repaid event with its transaction. Lime here is only realised money, each amount traceable to a row below.
  */
 export function RepaidPanel({ index }: { index: string }) {
@@ -43,7 +43,7 @@ export function RepaidPanel({ index }: { index: string }) {
       <>
         <div className={s.totals}>
           <div className={s.totalBlock}>
-            <span className="ah-label">Repaid through sales</span>
+            <span className="ah-label">Repaid by shops</span>
             {repaid > 0n ? (
               <span title={withUnit(exact(repaid))}>
                 <Chip variant="repaid">

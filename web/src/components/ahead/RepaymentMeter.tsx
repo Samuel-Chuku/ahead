@@ -48,11 +48,11 @@ function Cells(p: Props & { cells: number; groups: number; className: string }) 
     if (!repaid) return <div key={n} className={cls} />;
     const side = n < p.cells / 4 ? s.tipStart : n >= (p.cells * 3) / 4 ? s.tipEnd : "";
     return (
-      <div key={n} className={cls} tabIndex={0} aria-label={`Cell ${n + 1}: repaid through sales`}>
+      <div key={n} className={cls} tabIndex={0} aria-label={`Cell ${n + 1}: repaid`}>
         <div className={`${s.tip} ${side}`}>
           {sales[n]!.map((r) => (
             <TxRef key={`${r.txHash}${r.orderId}`} hash={r.txHash}>
-              {`+${withUnit(exact(r.amount))}${r.orderId ? ` · order ${shortOrder(r.orderId)}` : ""} · ${clock(r.blockTime)}`}
+              {`+${withUnit(exact(r.amount))}${r.orderId ? ` · order ${shortOrder(r.orderId)}` : " · paid early"} · ${clock(r.blockTime)}`}
             </TxRef>
           ))}
         </div>

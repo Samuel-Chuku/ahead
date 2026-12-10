@@ -88,7 +88,7 @@ export function HeroReplay({ plan, merchantName }: { plan: ReplayPlan; merchantN
           {plan.kind === "real" ? "Replay · real advance" : "Replay · worked example"} · {merchantName}
         </span>
         <span className="ah-label">
-          Sale {played} of {steps}
+          {plan.kind === "real" ? "Repayment" : "Sale"} {played} of {steps}
         </span>
       </div>
 
@@ -110,7 +110,7 @@ export function HeroReplay({ plan, merchantName }: { plan: ReplayPlan; merchantN
           recent.map((r) => (
             <li key={`${r.txHash}${r.orderId}`} className={s.miniRow}>
               <span className={`${s.miniTime} ah-mono`}>{clock(r.blockTime)}</span>
-              <span className={s.miniDesc}>Sale{r.orderId ? ` · order ${shortOrder(r.orderId)}` : ""}</span>
+              <span className={s.miniDesc}>{r.orderId ? `Sale · order ${shortOrder(r.orderId)}` : "Paid early by the shop"}</span>
               <Chip variant="repaid">+{back(r.amount, "ledger")} back</Chip>
               <TxRef hash={r.txHash} compact />
             </li>
@@ -120,7 +120,7 @@ export function HeroReplay({ plan, merchantName }: { plan: ReplayPlan; merchantN
 
       <p className={s.replayNote}>
         {plan.kind === "real"
-          ? "This advance and every repayment are real transactions on Aevum testnet. Each lime cell links to the sale that filled it."
+          ? "This advance and every repayment are real transactions on Aevum testnet. Each lime cell links to the transaction that filled it."
           : `Every sale here is a real ${merchantName} sale on Aevum testnet, linked to its transaction. The advance is the one the agent's policy sizes from that history today; none is open yet, so the holdback shows what each sale would repay.`}
       </p>
     </div>

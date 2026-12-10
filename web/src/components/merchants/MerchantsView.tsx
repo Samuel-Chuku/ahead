@@ -105,7 +105,7 @@ function YourShop({ shop }: { shop: Shop }) {
       {st.open && (
         <div className={s.progress}>
           <span className={s.progressText}>
-            Advance #{st.open.advanceId}: {back(BigInt(st.open.repaid), "ledger")} of {withUnit(back(BigInt(st.open.owed), "ledger"))} back through sales
+            Advance #{st.open.advanceId}: {back(BigInt(st.open.repaid), "ledger")} of {withUnit(back(BigInt(st.open.owed), "ledger"))} repaid
           </span>
         </div>
       )}

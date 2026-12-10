@@ -58,7 +58,7 @@ describe("pace", () => {
 describe("projection", () => {
   it("waits for 3 days of history, and says so when nothing came back in 7 days", () => {
     assert.equal(projection(model(), T0 + 2 * DAY), "Projection after 3 days of sales");
-    assert.equal(projection(model({ repaid: 8_000n, repayments: [rep(8_000n, 1)] }), T0 + 9 * DAY), "No repayments in the last 7 days");
+    assert.equal(projection(model({ repaid: 8_000n, repayments: [rep(8_000n, 1)] }), T0 + 9 * DAY), "No sales repaid in the last 7 days");
   });
 
   it("remaining over the average daily repaid in the last 7 days, as a date", () => {
@@ -73,6 +73,9 @@ describe("projection", () => {
     // On day 4, the average uses the 4 days so far, not 7: 0.08 over 4 days, 0.98 remaining → 49 days → 23 Jan.
     const early = model({ repaid: 80_000n, repayments: [rep(40_000n, 1), rep(40_000n, 3)] });
     assert.equal(projection(early, T0 + 4 * DAY), "At this pace: repaid by 23 Jan");
+    // Paying early shrinks what's left but isn't pace: 0.49 left at the same 0.02 a day → 24.5 days → 30 Dec.
+    const paid = model({ repaid: 570_000n, repayments: [...early.repayments, { ...rep(490_000n, 3, 9), orderId: null }] });
+    assert.equal(projection(paid, T0 + 4 * DAY), "At this pace: repaid by 30 Dec");
   });
 });
 

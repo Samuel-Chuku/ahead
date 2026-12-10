@@ -170,7 +170,7 @@ export function AdvanceTicket({ model: m, onAccept, pendingHoldback, now: fixedN
       <div className={s.stubBottom}>
         <div className={s.meterHead}>
           <div>
-            <span className="ah-label">Repaid through sales</span>
+            <span className="ah-label">{m.repayments.some((r) => r.orderId === null) ? "Repaid" : "Repaid through sales"}</span>
             <div>
               <span className={`${s.big} ah-display`}>{back(settled, "headline")}</span>
               <span className={s.of}>of {withUnit(owedFmt(m.owed, "headline"))}</span>
@@ -208,7 +208,7 @@ export function AdvanceTicket({ model: m, onAccept, pendingHoldback, now: fixedN
               <>
                 {latest && settled > 0n ? (
                   <TxRef hash={latest.txHash}>
-                    {`▲ Latest +${back(latest.amount, "ledger")}${latest.orderId ? ` · order ${shortOrder(latest.orderId)}` : ""} · ${clock(latest.blockTime)}`}
+                    {`▲ Latest +${back(latest.amount, "ledger")}${latest.orderId ? ` · order ${shortOrder(latest.orderId)}` : " · paid early"} · ${clock(latest.blockTime)}`}
                   </TxRef>
                 ) : (
                   <span>No repayments yet. Each sale through the checkout repays part of this advance.</span>
