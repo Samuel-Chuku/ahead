@@ -81,3 +81,6 @@
   .page { padding: var(--ah-s4); }
   .cols { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Your purchases: a one-line summary over the rows. */
+.purchaseSummary { max-width: 72ch; margin-bottom: var(--ah-s3); color: var(--ah-ink-2); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }

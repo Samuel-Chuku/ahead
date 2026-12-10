@@ -24,6 +24,23 @@ export interface Sale {
   blockTime: number;
   txHash: string;
   logIndex: number;
+  /** The advance repayment this sale's holdback made, split as the pool split it. Null when no advance was open. */
+  repayment?: SaleRepayment | null;
+}
+export interface SaleRepayment {
+  advanceId: string;
+  amount: string;
+  principalPart: string;
+  feePart: string;
+}
+/** A sale from the buyer's side: the shop it paid. */
+export interface Purchase extends Sale {
+  merchant: string;
+}
+export interface PurchasesPage {
+  asOfBlock: number;
+  purchases: Purchase[];
+  next: string | null;
 }
 export interface SalesPage {
   asOfBlock: number;
@@ -222,6 +239,7 @@ export const agent = {
   days: (m: string, days = 35) => call<DaysBody>(`/merchants/${m}/days?days=${days}`),
   features: (m: string) => call<FeaturesBody>(`/merchants/${m}/features`),
   pool: (limit = 50) => call<PoolBody>(`/pool?limit=${limit}`),
+  purchases: (payer: string, limit = 50) => call<PurchasesPage>(`/payers/${payer}/purchases?limit=${limit}`),
   decisions: (limit = 100) => call<DecisionsBody>(`/decisions?limit=${limit}`),
   shops: () => call<ShopsBody>("/merchants"),
   /** Names a shop: the profile must be signed by the shop's own wallet (EIP-712 "Ahead Shops" ShopProfile). */

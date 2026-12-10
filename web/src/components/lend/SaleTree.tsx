@@ -1,6 +1,6 @@
 "use client";
 
-import type { PoolRow } from "@/lib/agent";
+import type { PoolRow, Sale } from "@/lib/agent";
 import {
   back,
   exact,
@@ -15,12 +15,26 @@ import s from "./Lend.module.css";
  * Where one repayment came from: the sale, the share of it that came back to the pool (principal and fee), and
  * the rest that went to the shop. A prepayment has no sale: the shop paid the pool directly.
  */
+/** The parts of a repayment the tree draws: a pool row has them, and so does a sale that repaid an advance. */
+export type TreeRow = Pick<PoolRow, "amount" | "principalPart" | "feePart" | "sale">;
+
+/** A sale row (shop ledger, a buyer's purchases) as a tree row, when its holdback repaid an advance. */
+export function saleTreeRow(x: Sale): TreeRow | null {
+  if (!x.repayment) return null;
+  return {
+    amount: x.repayment.amount,
+    principalPart: x.repayment.principalPart,
+    feePart: x.repayment.feePart,
+    sale: { orderId: x.orderId, payer: x.payer, amount: x.amount, holdback: x.holdback },
+  };
+}
+
 export function SaleTree({
   row,
   shop,
   id,
 }: {
-  row: PoolRow;
+  row: TreeRow;
   shop: React.ReactNode;
   id: string;
 }) {

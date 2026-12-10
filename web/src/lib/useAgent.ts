@@ -33,6 +33,10 @@ export const useCurrentOffer = (m: string | null) =>
 
 export const useDecisions = () => useQuery({ queryKey: ["agent", "decisions"], queryFn: () => agent.decisions(100), ...POLL, refetchInterval: 15_000 });
 
+/** What one wallet bought through the checkout, and what each purchase repaid. */
+export const usePurchases = (payer: string | null | undefined) =>
+  useQuery({ queryKey: ["agent", "purchases", key(payer)], queryFn: () => agent.purchases(payer!, 50), enabled: Boolean(payer), ...POLL });
+
 export const usePoolLedger = () => useQuery({ queryKey: ["agent", "pool"], queryFn: () => agent.pool(50), ...POLL });
 
 /** Every shop registered on the checkout, with the names shops gave themselves. */

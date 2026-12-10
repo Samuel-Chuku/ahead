@@ -5,9 +5,11 @@ import { Button } from "@/components/ahead/Button";
 import { Chip } from "@/components/ahead/Chip";
 import { ChevronGlyph } from "@/components/ahead/glyphs";
 import { TxRef } from "@/components/ahead/TxRef";
+import { SaleTree, saleTreeRow, type TreeRow } from "@/components/lend/SaleTree";
+import l from "@/components/lend/Lend.module.css";
 import type { Advance, Sale } from "@/lib/agent";
-import { back, clock, shortOrder, weekdayDayMonth } from "@/lib/format";
-import { useAdvance, useSales } from "@/lib/useAgent";
+import { back, clock, exact, shortAddress, shortOrder, weekdayDayMonth, withUnit } from "@/lib/format";
+import { useAdvance, useSales, useShopName } from "@/lib/useAgent";
 import s from "./Merchant.module.css";
 import { Empty, Loading, Panel, RegionError } from "./Region";
 
@@ -21,6 +23,8 @@ interface Row {
   /** A sale's holdback (lime only when > 0), or the advance going out. */
   back: { kind: "holdback"; amount: bigint } | { kind: "out" } | null;
   txHash: string;
+  /** For a sale that repaid an advance: the same tree the Lend page opens (sale → pool → principal and fee, rest to the shop). */
+  tree: TreeRow | null;
 }
 
 const fromSale = (x: Sale): Row => ({
@@ -32,6 +36,7 @@ const fromSale = (x: Sale): Row => ({
   amount: BigInt(x.amount),
   back: BigInt(x.holdback) > 0n ? { kind: "holdback", amount: BigInt(x.holdback) } : null,
   txHash: x.txHash,
+  tree: saleTreeRow(x),
 });
 
 const fromAdvance = (a: Advance): Row => ({
@@ -43,6 +48,7 @@ const fromAdvance = (a: Advance): Row => ({
   amount: BigInt(a.principal),
   back: { kind: "out" },
   txHash: a.accepted.txHash,
+  tree: null,
 });
 
 const day = (t: number) => Math.floor(t / 86_400);
@@ -76,27 +82,46 @@ function groupByDay(rows: Row[]): Group[] {
   return out;
 }
 
-function LedgerRow({ r }: { r: Row }) {
+function LedgerRow({ r, shop, open, onToggle }: { r: Row; shop: React.ReactNode; open: boolean; onToggle: () => void }) {
+  const treeId = `ledger-tree-${r.key.replace(/[^a-z0-9]/gi, "")}`;
   return (
-    <div className={s.row}>
-      <span className={s.time}>{clock(r.time)}</span>
-      <span className={s.desc}>
-        {r.desc}
-        <span className={s.mobileRef}>
+    <div>
+      <div className={s.row}>
+        <span className={s.time}>{clock(r.time)}</span>
+        <span className={s.desc}>
+          {r.desc}
+          <span className={s.mobileRef}>
+            <TxRef hash={r.txHash} compact />
+          </span>
+        </span>
+        <span className={s.amount}>{back(r.amount, "ledger")}</span>
+        <span className={s.back}>
+          {r.back?.kind === "holdback" && r.tree ? (
+            <button
+              type="button"
+              className={l.feeBtn}
+              aria-expanded={open}
+              aria-controls={open ? treeId : undefined}
+              title={`${withUnit(exact(r.back.amount))} back to the pool. Show where it went`}
+              onClick={onToggle}
+            >
+              <Chip variant="repaid">+{back(r.back.amount, "ledger")} back</Chip>
+              <span className={l.feeChevron} aria-hidden="true">
+                <ChevronGlyph />
+              </span>
+              <span className="ah-sr">{open ? "Hide" : "Show"} where this sale&apos;s holdback went</span>
+            </button>
+          ) : r.back?.kind === "holdback" ? (
+            <Chip variant="repaid">+{back(r.back.amount, "ledger")} back</Chip>
+          ) : r.back?.kind === "out" ? (
+            <span className="ah-label">Out</span>
+          ) : null}
+        </span>
+        <span className={s.link}>
           <TxRef hash={r.txHash} compact />
         </span>
-      </span>
-      <span className={s.amount}>{back(r.amount, "ledger")}</span>
-      <span className={s.back}>
-        {r.back?.kind === "holdback" ? (
-          <Chip variant="repaid">+{back(r.back.amount, "ledger")} back</Chip>
-        ) : r.back?.kind === "out" ? (
-          <span className="ah-label">Out</span>
-        ) : null}
-      </span>
-      <span className={s.link}>
-        <TxRef hash={r.txHash} compact />
-      </span>
+      </div>
+      {open && r.tree && <SaleTree row={r.tree} id={treeId} shop={shop} />}
     </div>
   );
 }
@@ -115,6 +140,9 @@ export function LedgerPanel({ merchant, index }: { merchant: string; index: stri
   // Days the visitor toggled, against the default (newest open, the rest closed); and days expanded in full.
   const [toggled, setToggled] = useState<Set<number>>(new Set());
   const [full, setFull] = useState<Set<number>>(new Set());
+  /** The sale whose repayment tree is open. */
+  const [openTree, setOpenTree] = useState<string | null>(null);
+  const shopName = useShopName(merchant) ?? shortAddress(merchant);
   const flip = (set: Set<number>, d: number) => {
     const n = new Set(set);
     if (n.has(d)) n.delete(d);
@@ -186,7 +214,7 @@ export function LedgerPanel({ merchant, index }: { merchant: string; index: stri
                 {open && (
                   <div id={id} className={s.rows}>
                     {shown.map((r) => (
-                      <LedgerRow key={r.key} r={r} />
+                      <LedgerRow key={r.key} r={r} shop={shopName} open={openTree === r.key} onToggle={() => setOpenTree(openTree === r.key ? null : r.key)} />
                     ))}
                     {g.rows.length > shown.length && (
                       <button type="button" className={s.showAll} onClick={() => setFull((f) => flip(f, g.day))}>

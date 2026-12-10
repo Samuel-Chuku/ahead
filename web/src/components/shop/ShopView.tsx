@@ -14,6 +14,7 @@ import { useNetwork } from "@/lib/network";
 import { CATALOG, MAX_LINES, SHOP_MERCHANT } from "@/lib/shop";
 import { useShopName, useShops } from "@/lib/useAgent";
 import s from "./Shop.module.css";
+import { PurchasesPanel } from "./PurchasesPanel";
 import { usePay } from "./usePay";
 
 /**
@@ -197,6 +198,10 @@ function ShopFor({ merchant, onChoose }: { merchant: Address | null; onChoose: (
             </>
           )}
         </section>
+      </div>
+
+      <div id="purchases">
+        <PurchasesPanel index="02" />
       </div>
     </main>
   );
