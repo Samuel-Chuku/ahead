@@ -9,6 +9,7 @@ import { SaleTree, saleTreeRow, type TreeRow } from "@/components/lend/SaleTree"
 import l from "@/components/lend/Lend.module.css";
 import type { Advance, Sale } from "@/lib/agent";
 import { back, clock, exact, shortAddress, shortOrder, weekdayDayMonth, withUnit } from "@/lib/format";
+import { splitRepayments } from "@/lib/repay";
 import { useAdvance, useSales, useShopName } from "@/lib/useAgent";
 import s from "./Merchant.module.css";
 import { Empty, Loading, Panel, RegionError } from "./Region";
@@ -20,10 +21,10 @@ interface Row {
   logIndex: number;
   desc: string;
   amount: bigint;
-  /** A sale's holdback (lime only when > 0), or the advance going out. */
-  back: { kind: "holdback"; amount: bigint } | { kind: "out" } | { kind: "early" } | null;
+  /** Money back to the pool (lime): a sale's holdback when > 0, or the shop paying early. Or the advance going out. */
+  back: { kind: "holdback"; amount: bigint } | { kind: "out" } | { kind: "early"; amount: bigint } | null;
   txHash: string;
-  /** For a sale that repaid an advance: the same tree the Lend page opens (sale → pool → principal and fee, rest to the shop). */
+  /** For money back to the pool: the same tree the Lend page opens (sale → pool → principal and fee, rest to the shop; or an early payment → principal and fee). */
   tree: TreeRow | null;
 }
 
@@ -53,7 +54,7 @@ const fromAdvance = (a: Advance): Row => ({
 
 /** The advance's repayments that no sale made: the shop paid the pool from its own wallet. */
 const fromEarly = (a: Advance): Row[] =>
-  a.repayments
+  splitRepayments(a)
     .filter((r) => r.orderId === null)
     .map((r) => ({
       key: `early:${r.txHash}:${r.logIndex}`,
@@ -62,9 +63,9 @@ const fromEarly = (a: Advance): Row[] =>
       logIndex: r.logIndex,
       desc: `Advance #${a.advanceId} repaid early`,
       amount: BigInt(r.amount),
-      back: { kind: "early" },
+      back: { kind: "early", amount: BigInt(r.amount) },
       txHash: r.txHash,
-      tree: null,
+      tree: { amount: r.amount, principalPart: r.principalPart.toString(), feePart: r.feePart.toString(), sale: null },
     }));
 
 const day = (t: number) => Math.floor(t / 86_400);
@@ -93,7 +94,7 @@ function groupByDay(rows: Row[]): Group[] {
       g.sales += 1;
       g.volume += r.amount;
     }
-    if (r.back?.kind === "holdback") g.holdback += r.back.amount;
+    if (r.back && r.back.kind !== "out") g.holdback += r.back.amount;
   }
   return out;
 }
@@ -112,7 +113,7 @@ function LedgerRow({ r, shop, open, onToggle }: { r: Row; shop: React.ReactNode;
         </span>
         <span className={s.amount}>{back(r.amount, "ledger")}</span>
         <span className={s.back}>
-          {r.back?.kind === "holdback" && r.tree ? (
+          {r.back && r.back.kind !== "out" && r.tree ? (
             <button
               type="button"
               className={l.feeBtn}
@@ -125,14 +126,12 @@ function LedgerRow({ r, shop, open, onToggle }: { r: Row; shop: React.ReactNode;
               <span className={l.feeChevron} aria-hidden="true">
                 <ChevronGlyph />
               </span>
-              <span className="ah-sr">{open ? "Hide" : "Show"} where this sale&apos;s holdback went</span>
+              <span className="ah-sr">{open ? "Hide" : "Show"} where this money went</span>
             </button>
           ) : r.back?.kind === "holdback" ? (
             <Chip variant="repaid">+{back(r.back.amount, "ledger")} back</Chip>
           ) : r.back?.kind === "out" ? (
             <span className="ah-label">Out</span>
-          ) : r.back?.kind === "early" ? (
-            <span className="ah-label">Paid early</span>
           ) : null}
         </span>
         <span className={s.link}>
@@ -146,7 +145,7 @@ function LedgerRow({ r, shop, open, onToggle }: { r: Row; shop: React.ReactNode;
 
 /**
  * The merchant's ledger, newest first, folded by UTC day. Each day is a bar with its date, sale count, volume
- * and (when an advance is open) the holdback that came back that day; the newest day starts open and a long day
+ * and what came back to the pool that day (holdback, or the shop paying early); the newest day starts open and a long day
  * shows its first rows until asked for all. A filter narrows the rows to the sales that paid holdback. A sale
  * with holdback carries the lime `+0.0080 BACK` chip: money that came back through that sale, linked to its
  * transaction.

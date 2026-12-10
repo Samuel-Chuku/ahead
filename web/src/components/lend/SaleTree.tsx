@@ -48,7 +48,7 @@ export function SaleTree({
         <Node
           label="Paid early"
           amount={repaid}
-          note={<>{shop} paid the pool directly. No sale behind this one.</>}
+          note={<>{shop} paid the pool from its own wallet</>}
         />
         <ul className={s.branches}>
           <li>

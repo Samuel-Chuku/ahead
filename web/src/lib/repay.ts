@@ -63,6 +63,18 @@ export function repayEffect(a: RepayState, amount: bigint) {
   };
 }
 
+/** Each repayment of an advance (oldest first) with its principal and fee parts, split as the pool splits them. */
+export function splitRepayments<T extends { amount: string; remaining: string }>(a: { principal: string; owed: string; repayments: T[] }) {
+  const principal = BigInt(a.principal);
+  let returned = 0n;
+  return a.repayments.map((r) => {
+    const amount = BigInt(r.amount);
+    const principalPart = BigInt(r.remaining) === 0n ? principal - returned : (amount * principal) / BigInt(a.owed);
+    returned += principalPart;
+    return { ...r, principalPart, feePart: amount - principalPart };
+  });
+}
+
 /** A refused early repayment, in plain words. */
 export function repayErrorCopy(errorName: string): string {
   switch (errorName) {

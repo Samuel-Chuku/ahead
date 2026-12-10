@@ -96,7 +96,13 @@ export function RepaidPanel({ index }: { index: string }) {
               const isOpen = open === key;
               const treeId = `sale-tree-${i}`;
               const chip =
-                fee >= 100n ? <Chip variant="repaid">+{back(fee, "ledger")} fee</Chip> : <Chip>{r.sale ? "Sale" : "Paid early"}</Chip>;
+                r.sale === null ? (
+                  <Chip variant="repaid">+{back(BigInt(r.amount), "ledger")} early</Chip>
+                ) : fee >= 100n ? (
+                  <Chip variant="repaid">+{back(fee, "ledger")} fee</Chip>
+                ) : (
+                  <Chip>Sale</Chip>
+                );
               return (
                 <div key={key}>
                   {(i === 0 || day(rows[i - 1]!.blockTime) !== day(r.blockTime)) && (

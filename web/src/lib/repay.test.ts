@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { amountToSend, checkRepay, maxRepay, repayEffect } from "./repay.ts";
+import { amountToSend, checkRepay, maxRepay, repayEffect, splitRepayments } from "./repay.ts";
 
 test("a part payment and the full balance are both fine", () => {
   assert.deepEqual(checkRepay("0.6749", 684_900n, 1_528_619n), { amount: 674_900n, problem: null });
@@ -37,4 +37,18 @@ test("the effect of a payment, split the way the pool splits it", () => {
   assert.equal(all.left, 0n);
   assert.equal(all.principalPart, 660_000n - 34_403n);
   assert.equal(all.salesLeft, 0n);
+});
+
+test("each repayment splits as the agent's pool ledger splits it, and the closing one returns the rest", () => {
+  // The first two amounts are advance #2's real ones on Aevum: 20642 + 1858 and 11009 + 991.
+  const rows = splitRepayments({
+    principal: "660000",
+    owed: "719400",
+    repayments: [
+      { amount: "22500", remaining: "696900" },
+      { amount: "12000", remaining: "684900" },
+      { amount: "684900", remaining: "0" },
+    ],
+  });
+  assert.deepEqual(rows.map((r) => [r.principalPart, r.feePart]), [[20_642n, 1_858n], [11_009n, 991n], [628_349n, 56_551n]]);
 });
