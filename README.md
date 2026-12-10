@@ -47,10 +47,10 @@ signed offer may contain. A stolen agent key does bounded damage, and the owner 
 | **Verifiable on chain** | Every sale, advance and repayment in the app links to its transaction on the explorer. Open any repayment (Lend page, a shop's ledger, or your purchases on `/shop`) to trace it to the sale that paid it, split into principal and fee. The agent's decision log names the block it read |
 | **Documentation** | [Architecture](#how-it-works), [environment variables](#environment-variables), [testnet addresses](#live-on-aevum-testnet), [reproduction](#run-it-locally), [platform integration](#platform-integration), [API with examples](#agent-api), [known limits](#known-limits), [roadmap](#business-model-and-roadmap) |
 | **Innovation** | Revenue-based financing inside the checkout: repayment happens in the same transaction as the sale, so there is no schedule to miss. An agent underwrites from public sales history, traces who funded the buyers to catch wash trading, and can only sign offers a contract checks against hard limits |
-| **Platform integration** | tUSD8's EIP-3009 `receiveWithAuthorization` for gasless one-signature payments, EIP-712 offers bound to chain and pool, a scoped and expiring agent key with spend caps enforced on chain, the `@aevum-kit/aevum` package, the Blockscout API. See [Platform integration](#platform-integration) |
+| **Platform integration** | tUSD8's EIP-3009 `receiveWithAuthorization` for gasless one-signature payments, EIP-712 offers bound to chain and pool, a scoped and expiring agent key with spend caps enforced on chain, the pool owner as an **ERC-4337 smart account** on Aevum's EntryPoint v0.7 with a **scoped session key** for the watchdog agent, the `@aevum-kit/aevum` package, the Blockscout API. See [Platform integration](#platform-integration) |
 | **Code quality** | 108 contract tests (fuzzed conservation, invariants, reentrancy, replay), agent tests for retries, reorgs, circuit breaker and idempotent offers, a simulator that runs the real contracts and agent code with 10 invariants, and Slither. See [Tests](#tests) |
 | **Real-world utility** | Small shops that already take stablecoins, with no credit history a bank reads. Lenders earn the fee. See [Business model and roadmap](#business-model-and-roadmap) |
-| **Safety and controls** | Least privilege (the agent only signs), a 14-day agent permission, per-shop, per-day and total spend caps, instant `revokeAgent`, a pause that keeps repayments and withdrawals open, and an LLM that only writes explanations and can't change a number. See [What the agent can and cannot do](#what-the-agent-can-and-cannot-do) |
+| **Safety and controls** | Least privilege (the agent only signs), a 14-day agent permission, per-shop, per-day and total spend caps, instant `revokeAgent`, a watchdog agent whose session key can only switch the underwriter off (never back on), a pause that keeps repayments and withdrawals open, and an LLM that only writes explanations and can't change a number. See [What the agent can and cannot do](#what-the-agent-can-and-cannot-do) and [Smart account and watchdog](#smart-account-and-watchdog) |
 
 ---
 
@@ -138,6 +138,7 @@ The full local run (a fork of Aevum, demo wallets, sales, the agent and the web 
 - [Live on Aevum testnet](#live-on-aevum-testnet)
 - [How it works](#how-it-works)
 - [Web app](#web-app)
+- [Smart account and watchdog](#smart-account-and-watchdog)
 - [What the agent can and cannot do](#what-the-agent-can-and-cannot-do)
 - [How the underwriter decides](#how-the-underwriter-decides)
 - [Agent API](#agent-api)
@@ -274,6 +275,45 @@ paid, simulates before sending, and is rate-limited per IP, per payer and per da
 
 ---
 
+## Smart account and watchdog
+
+The pool's owner is an ERC-4337 smart account, [`AheadAccount`](contracts/src/AheadAccount.sol), on Aevum's
+canonical EntryPoint v0.7 (`0x0000000071727De22E5E9d8BAf0edAc6f37da032`). Power over the pool is split:
+
+| Key | What it may do | Ends |
+|---|---|---|
+| **Root key** (the deployer) | Everything the owner can: set or renew the agent, change limits, pause and unpause, write off, add or end sessions, hand ownership back | Only by handing the root over |
+| **Watchdog session key** (held by the agent service) | Call `revokeAgent()` or `pause()` on the pool. Nothing else: not on another contract, not with value, not in a batch, never on the account itself, so it can't grant itself more | Its expiry (30 days), or the root's `revokeSession` at once |
+
+The watchdog is a second agent with one power: switching the underwriter off. Every 30 seconds it checks the
+index, and it revokes the agent if:
+
+- an advance was accepted on an offer this service never signed (someone else holds the agent key), or
+- more than 1.5 tUSD8 of principal was accepted in 24 hours (below the pool's own 2 tUSD8 daily cap).
+
+It signs a UserOperation with its session key and, since Aevum has no public bundler, submits it to the EntryPoint
+itself; the gas comes from the account's EntryPoint deposit. The EntryPoint enforces the session's time window, and
+`validateUserOp` refuses anything outside its scope (`AA24 signature error`). Each finding is acted on once, never
+while the agent is already off, and only the root key turns things back on. The Agent page shows the account, the
+session's scope and expiry, the watchdog's rules and everything it did, each with its transaction.
+
+```bash
+# What the session may do, asked of the EntryPoint without sending anything
+docker compose exec agent node --import tsx src/demo/watchdog-drill.ts --check
+#   revokeAgent  accepted
+#   pause        accepted
+#   unpause      refused: AA24 signature error
+
+# Turn the agent back on after a revoke: only the root key can
+cast send <AheadAccount> "execute(address,uint256,bytes)" <AheadPool> 0 \
+  $(cast calldata "setAgent(address)" <agent>) --account ahead-deployer --rpc-url https://rpc-test.qday.info --legacy
+```
+
+The migration is one script, `make deploy-account ACCOUNT=<owner keystore> WATCHDOG=<session key address>`: deploy
+the account, fund its gas deposit, `transferOwnership` to it, accept through the root key, add the watchdog session.
+It was rehearsed on a fork of Aevum against the live pool and the real EntryPoint
+([`AheadAccountFork.t.sol`](contracts/test/fork/AheadAccountFork.t.sol)), including handing ownership back.
+
 ## What the agent can and cannot do
 
 The agent key can only sign offers. It holds no tUSD8 and is not the owner. `acceptOffer` rejects any offer that
@@ -369,6 +409,8 @@ The agent listens on port 8787 inside its container.
 | `GET /merchants/:address/advance` | The merchant's latest advance: terms, amount repaid and remaining, status, the acceptance transaction, and every repayment with the sale that made it. `null` if it never had one |
 | `GET /merchants/:address/days?days=` | Sales and their volume per UTC day for the last 1 to 90 days (35 by default), counting only sales of at least 0.01 tUSD8 |
 | `GET /payers/:address/purchases?limit=&before=` | What one wallet bought through the checkout, newest first: the shop each purchase paid and, if that shop had an advance open, the repayment it made (advance, amount, principal and fee). Paged like the sales |
+| `GET /controls?limit=` | The owner's actions on the pool from its own events (agent set or revoked, pause, unpause, limits, write-off, ownership), newest first, each marked `by: "watchdog"` when the watchdog's session key sent it |
+| `GET /watchdog` | The pool owner's smart account, the watchdog's session (key, functions it may call, window, revoked, gas deposit), its rules, and every action it took with its transaction |
 | `GET /pool?limit=` | The pool's ledger, newest first (deposits, withdrawals, advances paid out, repayments), and totals over its whole history, including what came back through sales split into principal and fee income exactly as the pool splits it |
 
 Every sale row (`/merchants/:address/sales`, `/payers/:address/purchases`) carries `repayment`: the advance its holdback
@@ -406,7 +448,8 @@ How each piece of the QDay Aevum stack is used, and what it constrains.
 | **Aevum testnet** (chain 44005) | Both contracts live here; every sale, advance and repayment is an Aevum transaction. The agent indexes the chain itself through the RPC, two blocks behind the head, and rewinds a margin on every restart in case of a reorg | One public RPC: the agent caps its own request rate and opens a circuit breaker when it fails |
 | **tUSD8 and EIP-3009** | The buyer signs one `ReceiveWithAuthorization` message. `AheadCheckout.payWithAuthorization` pulls the payment and, in the same call, sends the holdback to the pool (`AheadPool.repay`) and the rest to the shop. A relayer submits it, so the buyer needs no tQDAY for gas | The relayer is a server wallet with a daily transaction cap and a per-IP limit |
 | **EIP-712** | Offers are typed data with domain `"Ahead"`, bound to the chain ID and the pool address, with a nonce and a 1-hour lifetime. Offer requests (`"Ahead Offers"`) and shop profiles (`"Ahead Shops"`) are signed by the shop's own wallet | Wallets show the typed data; the app explains it in plain words next to the button |
-| **Scoped, expiring agent key** | `setAgent` gives the agent key a 14-day permission; `revokeAgent` ends it at once. The key can only sign offers, and `acceptOffer` checks each one against per-shop, per-day and total caps and fee, holdback and term bounds | The key is an externally owned account (`ECDSA.recover`), so a smart-account agent is a roadmap item |
+| **Scoped, expiring agent key** | `setAgent` gives the agent key a 14-day permission; `revokeAgent` ends it at once. The key can only sign offers, and `acceptOffer` checks each one against per-shop, per-day and total caps and fee, holdback and term bounds | The offer-signing key stays an externally owned account: the live pool checks it with `ECDSA.recover` |
+| **ERC-4337 v0.7 smart account and session keys** | The pool's owner is `AheadAccount` on Aevum's canonical EntryPoint. The root key keeps full control; the watchdog agent holds a session key scoped to `revokeAgent` and `pause` on the pool, with a 30-day window the EntryPoint enforces. The agent service signs the UserOperation and submits it with `handleOps` | No public bundler or paymaster on Aevum, so the service bundles its own operations and the account prefunds its gas in the EntryPoint |
 | **`@aevum-kit/aevum`** | Chain config, ABIs, EIP-3009 helpers and the deployment addresses, shared by the contracts' scripts, the agent and the web app | |
 | **Blockscout explorer** | Every amount links to its transaction. The Agent page reads the owner's control actions (revoke, set, pause) from the explorer API, so the audit trail is the chain's own | Explorer links exist only on Aevum testnet, not on a local fork |
 | **QDay faucet** | Linked from every page, for tQDAY and tUSD8 | Testnet only |
@@ -432,6 +475,7 @@ The full lists, with defaults, are in [`agent/.env.example`](agent/.env.example)
 | `NEXT_PUBLIC_AGENT_URL` | web | The agent API (`https://api.ahead.samu3l.online`) |
 | `NEXT_PUBLIC_MERCHANT_GOOD`, `NEXT_PUBLIC_MERCHANT_WASH` | web | The two demo shops, named on screen |
 | `NEXT_PUBLIC_DEMO_VIDEO_URL`, `NEXT_PUBLIC_WC_PROJECT_ID` | web | Optional: the demo video link, WalletConnect |
+| `OWNER_ACCOUNT`, `WATCHDOG_PRIVATE_KEY`, `WATCHDOG_DAILY_PRINCIPAL` | agent | The pool owner's smart account, the watchdog's session key (never logged), and the 24-hour principal that trips it (default 1.5 tUSD8) |
 | `RELAYER_PRIVATE_KEY`, `RELAYER_DAILY_TX_LIMIT` | web, server only | The gasless relayer's test wallet and its daily cap |
 
 ---
@@ -451,8 +495,10 @@ earns a referral share of the fee, the way card processors are paid for Stripe a
 
 **Roadmap to mainnet**
 
-1. Owner as a multisig or QDay smart account, with a timelock on `setLimits`.
-2. The agent key as a smart-account session key with its own spending limit, instead of an externally owned account.
+1. ~~Owner as a smart account~~ (done: `AheadAccount`, with the watchdog's session). Next: a multisig root and a
+   timelock on `setLimits`.
+2. The offer-signing agent as a session key on a smart account, which needs the pool to accept ERC-1271 signers (a
+   new pool version).
 3. Merchant identity at the QDay level, so a shop can't take an advance and move its sales to another checkout.
 4. Multi-hop wash detection (follow funding through intermediaries), and sales from other checkouts as history.
 5. An audit of both contracts, then mainnet with caps raised in steps as repayment data builds up.
@@ -546,7 +592,7 @@ pnpm --filter web dev
 
 | Suite | Command | What it covers |
 |---|---|---|
-| Contracts | `make test` | 108 tests: split conservation (fuzzed), nonce binding, order idempotency, access control, one test per `acceptOffer` check, cross-chain replay, every state transition, donation attack, reentrancy, pause, edge amounts, and invariants over random sequences of deposit, withdraw, accept, repay, prepay, donate and write-off |
+| Contracts | `make test` | 123 tests, including 15 for `AheadAccount` (root, session scope, expiry, revoke, no self-grant, the ownership escape hatch): split conservation (fuzzed), nonce binding, order idempotency, access control, one test per `acceptOffer` check, cross-chain replay, every state transition, donation attack, reentrancy, pause, edge amounts, and invariants over random sequences of deposit, withdraw, accept, repay, prepay, donate and write-off |
 | Contracts on a fork of Aevum | `make test-fork` | Against the real tUSD8 and its EIP-3009 |
 | Agent, unit and local chain | `pnpm --filter agent test` | 125 tests: indexer (chunking, resume, reorg margin, breaker), features, policy, signing, rationale checks, API auth and limits, demo scripts on anvil |
 | Web | `pnpm --filter web test` | 47 tests: amount formatting, the Advance Ticket and repayment meter, merchant and shop data, pool and share-price maths, explorer links, the landing replay |
@@ -582,8 +628,10 @@ AheadCheckout had no findings.
   move to another processor.
 - **Wash detection is one hop.** It catches buyers the merchant funded directly; a chain of intermediaries is not
   followed. It also only sees funding from 7 days before the deploy onward.
-- **One owner key.** The owner is an externally owned account for the prototype. A multisig or a QDay smart account
-  is the next step. The owner can pause and write off, but cannot move funds.
+- **One root key.** The owner is a smart account, but its root is still one key. A multisig root and a timelock on
+  limit changes are next. The owner can pause and write off, but cannot move funds.
+- **No public bundler on Aevum.** The watchdog submits its own UserOperations; if the agent service is down, the
+  root key can still revoke the agent directly through the account.
 - **One agent service.** If it is down, the checkout and repayments keep working; merchants just cannot get new
   offers. The relayer's rate limits are in memory and do not hold across serverless instances.
 - **Testnet only.** Limits are sized for a 5 tUSD8 testnet budget.
