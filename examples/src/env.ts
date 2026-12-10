@@ -1,5 +1,5 @@
 import { createPublicClient, http, isAddress, isHex, type Address, type Hex } from "viem";
-import { aevumFork, aevumTestnet, localAnvil } from "@aevum-kit/aevum";
+import { aevumFork, aevumTestnet, aheadDeployments, localAnvil } from "@aevum-kit/aevum";
 
 export function required(name: string): string {
   const v = process.env[name]?.trim();
@@ -17,6 +17,12 @@ export function requiredAddress(name: string): Address {
     process.exit(1);
   }
   return v;
+}
+
+/** CHECKOUT_ADDRESS, or Ahead's own checkout on Aevum testnet. */
+export function checkoutAddress(chainId: number): Address {
+  const live = aheadDeployments.aevum?.checkout;
+  return !process.env.CHECKOUT_ADDRESS?.trim() && chainId === aevumTestnet.id && live ? live : requiredAddress("CHECKOUT_ADDRESS");
 }
 
 export function requiredKey(name: string): Hex {

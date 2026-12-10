@@ -25,6 +25,6 @@ console.log(`Gas       ${formatEther(native)} ${chain.nativeCurrency.symbol}`);
 if (chain.id === aevumTestnet.id || chain.id === aevumFork.id) {
   const tusd8 = await client.readContract({ address: TUSD8_ADDRESS, abi: erc20Abi, functionName: "balanceOf", args: [address] });
   console.log(`tUSD8     ${formatUnits(tusd8, TUSD8_DECIMALS)}`);
-  if (native === 0n) console.log("\n→ No gas yet. Get tQDAY from the faucet (see README › Get test tokens).");
-  if (tusd8 === 0n) console.log("→ No tUSD8 yet. Use /faucet in the QDay Discord, or `make fork` and deal yourself some.");
+  if (native === 0n) console.log("\n→ No gas yet. Get tQDAY from the faucet (https://faucet.qday.info/en).");
+  if (tusd8 === 0n) console.log("→ No tUSD8 yet. The faucet gives that too, or `make fork` and deal yourself some.");
 }
