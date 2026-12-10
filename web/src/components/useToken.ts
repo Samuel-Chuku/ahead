@@ -1,7 +1,6 @@
 "use client";
 
-import { erc20Abi, TUSD8_ADDRESS } from "@aevum-kit/aevum";
-import { checkoutAbi } from "@aevum-kit/aevum";
+import { aheadCheckoutAbi, erc20Abi, TUSD8_ADDRESS } from "@aevum-kit/aevum";
 import type { Address } from "viem";
 import { useReadContract, useReadContracts } from "wagmi";
 import { useNetwork } from "@/lib/network";
@@ -16,7 +15,7 @@ export function useToken() {
   const checkoutAddress = net.checkout;
   const fromCheckout = useReadContract({
     address: checkoutAddress,
-    abi: checkoutAbi,
+    abi: aheadCheckoutAbi,
     functionName: "token",
     chainId: appChain.id,
     query: { enabled: Boolean(checkoutAddress) },
@@ -30,7 +29,6 @@ export function useToken() {
         ]
       : [],
     query: { enabled: Boolean(address) },
-
   });
   const decimals = (meta.data?.[0]?.result as number | undefined) ?? 6;
   const symbol = (meta.data?.[1]?.result as string | undefined) ?? "tUSD8";

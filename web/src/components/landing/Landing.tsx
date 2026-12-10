@@ -13,13 +13,13 @@ import { agent, type Decision, type FeaturesBody } from "@/lib/agent";
 import { back, blockNumber, bpsPercent, shortAddress, shortOrder, withUnit } from "@/lib/format";
 import { examplePlan, hasRealAdvance, realPlan, SOURCES, type ReplayPlan } from "@/lib/landing";
 import { declineCopy, DEMO_MERCHANT, merchantName, ticketFromAdvance } from "@/lib/merchant";
+import { repoUrl } from "@/lib/env";
 import { useDecisions, useFeatures, useHealth, usePoolLedger } from "@/lib/useAgent";
 import { HeroReplay } from "./HeroReplay";
 import s from "./Landing.module.css";
 
 const WASH_MERCHANT = process.env.NEXT_PUBLIC_MERCHANT_WASH?.trim() || null;
 const EXPLORER = "https://explorer-test.qday.info";
-const REPO = process.env.NEXT_PUBLIC_REPO_URL?.trim() || null;
 /** The demo video. Unset until it is published: the link appears once NEXT_PUBLIC_DEMO_VIDEO_URL is set. */
 const VIDEO = process.env.NEXT_PUBLIC_DEMO_VIDEO_URL?.trim() || null;
 const AEVUM = aheadDeployments.aevum;
@@ -410,7 +410,7 @@ export function Landing() {
           <Limit what="The agent's permission" value="14 days, revocable at once" />
         </ul>
         <p className={s.note}>
-          Limits sized for a testnet budget. 108 contract tests, including invariants over random sequences, and a Slither pass. Tests
+          Limits sized for a testnet budget. 132 contract tests, including invariants over random sequences, and a Slither pass. Tests
           and static analysis are not an audit.
         </p>
       </section>
@@ -449,10 +449,10 @@ export function Landing() {
               </a>
             </>
           )}
-          {REPO && (
+          {repoUrl && (
             <>
               <span aria-hidden="true">·</span>
-              <a href={REPO} target="_blank" rel="noreferrer">
+              <a href={repoUrl} target="_blank" rel="noreferrer">
                 Source
               </a>
             </>

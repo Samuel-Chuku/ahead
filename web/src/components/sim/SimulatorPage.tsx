@@ -9,13 +9,13 @@
 import { useRef, useState } from "react";
 import { DeclinedChip, TierChip } from "@/components/ahead/Chip";
 import { ChevronGlyph, ExternalGlyph } from "@/components/ahead/glyphs";
+import { repoUrl } from "@/lib/env";
 import { clock } from "@/lib/format";
 import { TRIES, TRY_FAMILIES, TRY_GROUPS, type FollowUp, type Try } from "@/sim/tries";
 import { answerOf, followAnswerOf, type Answer } from "./answer";
 import s from "./Simulator.module.css";
 import { useTries, type Run } from "./useTries";
 
-const REPO = process.env.NEXT_PUBLIC_REPO_URL;
 
 export function SimulatorPage() {
   const { runs, press, follow, clear, tryById } = useTries();
@@ -78,8 +78,8 @@ export function SimulatorPage() {
           <p className={s.foot}>
             Every press builds a fresh practice chain and runs the real steps: a month of sales, then your attempt. After each step it checks 10 safety
             rules, such as every tUSD8 being accounted for and no offer working twice.{" "}
-            {REPO && (
-              <a href={`${REPO}/blob/main/REAL_VS_SIMULATED.md`} target="_blank" rel="noreferrer">
+            {repoUrl && (
+              <a href={`${repoUrl}/blob/main/REAL_VS_SIMULATED.md`} target="_blank" rel="noreferrer">
                 What&apos;s real here <ExternalGlyph />
               </a>
             )}

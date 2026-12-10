@@ -81,7 +81,7 @@ export function RepaySimulator({ merchant, index }: { merchant?: string; index?:
             <span>
               <span className="ah-label">Repaid in</span>
               <span>
-                <span className={`${s.big} ah-display`}>{Number.isFinite(r.days) ? r.days : "—"}</span>
+                <span className={`${s.big} ah-display`}>{Number.isFinite(r.days) ? r.days : "·"}</span>
                 <span className={s.bigUnit}>{r.days === 1 ? "day" : "days"}</span>
               </span>
             </span>

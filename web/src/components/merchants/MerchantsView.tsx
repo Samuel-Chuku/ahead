@@ -11,8 +11,6 @@ import { useAdvance, useFeatures, useShops } from "@/lib/useAgent";
 import { LiveAdvance } from "./LiveAdvance";
 import s from "./Merchants.module.css";
 
-/** Wash share above which the agent declines (the policy's 30%). */
-
 interface Shop {
   address: string;
   name: string | null;

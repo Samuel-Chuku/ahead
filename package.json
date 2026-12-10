@@ -1,12 +1,12 @@
 {
-  "name": "aevum-starter-kit",
+  "name": "ahead",
   "version": "0.1.0",
   "private": true,
-  "description": "Starter kit for building on QDay Aevum testnet: Foundry contracts, a Next.js app and TypeScript examples.",
+  "description": "Working-capital advances for merchants on QDay Aevum, repaid from their sales: contracts, agent service and web app.",
   "license": "MIT",
   "packageManager": "pnpm@10.8.1",
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "scripts": {
     "dev": "pnpm --filter web dev",
