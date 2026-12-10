@@ -7,7 +7,7 @@
 | Live app | **[ahead.samu3l.online](https://ahead.samu3l.online)** (mirror: [ahead-sandy.vercel.app](https://ahead-sandy.vercel.app)) |
 | Simulator | [ahead.samu3l.online/simulator](https://ahead.samu3l.online/simulator): every rule on a chain in your tab, no wallet needed |
 | Agent API | [api.ahead.samu3l.online/health](https://api.ahead.samu3l.online/health) |
-| Demo video | _added when recorded_ |
+| Demo video | **[youtu.be/T4AyLHwKre0](https://youtu.be/T4AyLHwKre0)** (3:59) |
 | Contracts | [AheadPool](https://explorer-test.qday.info/address/0xb3FadD8979dAa3BbE434cedB8aaCE8A104D668EA) · [AheadCheckout](https://explorer-test.qday.info/address/0x653a93f2018DfcCf6bE8b70d7cA227b27ADE6037), source verified on Aevum testnet |
 
 ## The problem
@@ -43,7 +43,7 @@ signed offer may contain. A stolen agent key does bounded damage, and the owner 
 | Criterion | Where to see it |
 |---|---|
 | **User experience** | One-click gasless checkout (`/shop`): the buyer signs once, pays no gas, and sees the split before paying. A wallet strip on every page says which wallet the site acts for, its balance and its shop. Every error is in plain words, inside the panel that failed (`This offer expired before it reached a block. Request a new one.`). Works from 360px, light and dark |
-| **Narrative and demo** | The problem with sourced figures (above), the [demo video](#ahead), and [How to test](#how-to-test): a 3-minute browser walkthrough and a terminal one |
+| **Narrative and demo** | The problem with sourced figures (above), the [demo video](https://youtu.be/T4AyLHwKre0), and [How to test](#how-to-test): a 3-minute browser walkthrough and a terminal one |
 | **Verifiable on chain** | Every sale, advance and repayment in the app links to its transaction on the explorer. Open any repayment (Lend page, a shop's ledger, or your purchases on `/shop`) to trace it to the sale that paid it, split into principal and fee. The agent's decision log names the block it read |
 | **Documentation** | [Architecture](#how-it-works), [environment variables](#environment-variables), [testnet addresses](#live-on-aevum-testnet), [reproduction](#run-it-locally), [platform integration](#platform-integration), [API with examples](#agent-api), [known limits](#known-limits), [roadmap](#business-model-and-roadmap) |
 | **Innovation** | Revenue-based financing inside the checkout: repayment happens in the same transaction as the sale, so there is no schedule to miss. An agent underwrites from public sales history, traces who funded the buyers to catch wash trading, and can only sign offers a contract checks against hard limits |
