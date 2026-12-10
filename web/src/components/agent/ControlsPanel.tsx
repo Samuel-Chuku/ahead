@@ -11,7 +11,6 @@ import { back, bpsPercent, clock, dayMonth, shortAddress, withUnit } from "@/lib
 import { addressUrl } from "@/lib/tx";
 import s from "./Controls.module.css";
 import { useWatchdog } from "@/lib/useAgent";
-import { OwnerAccountPanel } from "./OwnerAccountPanel";
 import { useControls } from "./useControls";
 
 const STANDING: Record<AgentStanding, [ChipVariant, string, string]> = {
@@ -42,6 +41,7 @@ export function ControlsPanel() {
   const { state, reads, history, chainId } = useControls();
   const now = useMinuteClock();
   const watchdog = useWatchdog();
+  const [showAll, setShowAll] = useState(false);
 
   if (reads.isPending) return <Loading heights={[200]} />;
   if (!state) return <RegionError error={reads.error} onRetry={() => reads.refetch()} />;
@@ -50,6 +50,10 @@ export function ControlsPanel() {
   const [variant, label, teach] = STANDING[standing];
   const l = state.limits;
   const agentLink = addressUrl(chainId, state.agent);
+  const ses = watchdog.data?.session ?? null;
+  const rootLink = ses ? addressUrl(chainId, ses.root) : null;
+  const watching = Boolean(ses && !ses.revoked && (now === null || ses.validUntil > now));
+  const dailyLimit = withUnit(back(BigInt(watchdog.data?.dailyPrincipalLimit ?? "0"), "headline"));
   const ownerIsAccount = Boolean(watchdog.data?.session && watchdog.data.session.account.toLowerCase() === state.owner.toLowerCase());
 
   return (
@@ -84,13 +88,6 @@ export function ControlsPanel() {
               )}
             </dd>
           </div>
-          <div>
-            <dt className="ah-label">Owner</dt>
-            <dd>
-              {shortAddress(state.owner)}
-              {ownerIsAccount ? " · smart account" : ""}
-            </dd>
-          </div>
         </dl>
       </div>
 
@@ -107,40 +104,60 @@ export function ControlsPanel() {
           <Limit label="Permission lasts" value={duration(Number(l.agentTtl))} />
         </dl>
         <p className={s.teach}>
-          The agent key holds no money and can&apos;t move any. It only signs offers, and the pool rejects any offer outside these limits,
-          from a stolen key as much as from the agent.
+          The agent holds no money. The pool rejects any offer outside these limits, even from a stolen key.
         </p>
       </div>
 
       <div className={s.history}>
-        <span className="ah-label">The owner&apos;s controls, on chain</span>
+        <span className="ah-label">Who can switch it off</span>
+        <dl className={s.keys}>
+          <Key label={ownerIsAccount ? "Owner · smart account" : "Owner"} address={state.owner} power="Full control" chainId={chainId} />
+          {ses && ownerIsAccount && (
+            <Key
+              label="Watchdog agent"
+              address={ses.key}
+              power={watching ? `Off switch only, to ${dayMonth(ses.validUntil)}` : "Off switch ended"}
+              chainId={chainId}
+            />
+          )}
+        </dl>
+        {ses && ownerIsAccount && (
+          <p className={s.teach}>
+            The watchdog acts if someone else signs with the agent&apos;s key, or over {dailyLimit} is lent in a day. Only the
+            owner&apos;s {rootLink ? <a href={rootLink} target="_blank" rel="noreferrer">root key</a> : "root key"} turns the agent back on.
+          </p>
+        )}
         {history.isPending ? (
-          <Loading heights={[40, 40, 40]} />
+          <Loading heights={[24, 24, 24]} />
         ) : history.isError ? (
-          <p className={s.teach}>The history didn&apos;t load right now. The permission and limits above are read from the chain.</p>
-        ) : history.data.length === 0 ? (
-          <p className={s.teach}>No revokes, pauses or renewals yet.</p>
-        ) : (
-          <ol className={s.actions}>
-            {history.data.slice(0, 6).map((a) => (
-              <li key={a.hash} className={s.action} data-method={a.method}>
-                <span className={s.actionText}>
+          <p className={s.teach}>The history didn&apos;t load right now.</p>
+        ) : history.data.length > 0 ? (
+          <div className={s.log}>
+            <ol className={s.actions}>
+              {history.data.slice(0, showAll ? undefined : 3).map((a) => (
+                <li key={a.hash} className={s.action} data-method={a.method}>
                   <span className={s.actionLabel}>
                     {a.label}
-                    {a.by === "watchdog" ? " · by the watchdog" : ""}
+                    {a.by === "watchdog" ? " by the watchdog" : ""}
                   </span>
-                  <span className={s.actionTime}>
-                    {dayMonth(a.at)} · {clock(a.at)}
+                  <span className={s.actionEnd}>
+                    <span className={s.actionTime} title={`${clock(a.at)} UTC`}>
+                      {dayMonth(a.at)}
+                    </span>
+                    <TxRef hash={a.hash} compact />
                   </span>
-                </span>
-                <TxRef hash={a.hash} compact />
-              </li>
-            ))}
-          </ol>
-        )}
+                </li>
+              ))}
+            </ol>
+            {history.data.length > 3 && (
+              <button type="button" className={s.more} aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+                {showAll ? "Show fewer" : `Show all ${history.data.length}`}
+              </button>
+            )}
+          </div>
+        ) : null}
       </div>
       </div>
-      <OwnerAccountPanel />
     </section>
   );
 }
@@ -150,6 +167,26 @@ function Limit({ label, value }: { label: string; value: string }) {
     <div className={s.limit}>
       <dt className="ah-label">{label}</dt>
       <dd className={s.limitValue}>{value}</dd>
+    </div>
+  );
+}
+
+/** One key and what it may do: label over the address, the power at the end of the row. */
+function Key({ label, address, power, chainId }: { label: string; address: string; power: string; chainId: number }) {
+  const url = addressUrl(chainId, address);
+  return (
+    <div className={s.key}>
+      <dt>
+        <span className="ah-label">{label}</span>
+        {url ? (
+          <a href={url} target="_blank" rel="noreferrer" className={s.keyAddr}>
+            {shortAddress(address)} <ExternalGlyph />
+          </a>
+        ) : (
+          <span className={s.keyAddr}>{shortAddress(address)}</span>
+        )}
+      </dt>
+      <dd>{power}</dd>
     </div>
   );
 }

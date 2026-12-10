@@ -81,7 +81,6 @@
   background-position: bottom;
 }
 .action:last-child { background-image: none; }
-.actionText { display: flex; flex-direction: column; min-width: 0; }
 .actionLabel { font-weight: var(--ah-weight-strong); font-size: var(--ah-size-small); line-height: var(--ah-lh-small); }
 .actionTime {
   font-family: var(--ah-font-mono);
@@ -101,5 +100,45 @@
   .permission, .limits, .history { padding: var(--ah-s4); }
 }
 
-/* The watchdog session's "can never" line spans both columns of the limits grid. */
-.limitWide { grid-column: 1 / -1; }
+/* Who can switch it off: one row per key (label over address, power at the end), then the last few actions. */
+.keys { display: flex; flex-direction: column; margin: 0; }
+.key {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-s3);
+  padding: var(--ah-s2) 0;
+  background-image: var(--ah-perf);
+  background-size: 100% var(--ah-bw);
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+.key:last-child { background-image: none; }
+.key dt { display: flex; flex-direction: column; min-width: 0; }
+.key dd { margin: 0; text-align: right; font-size: var(--ah-size-small); line-height: var(--ah-lh-small); font-weight: var(--ah-weight-strong); }
+.keyAddr {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s1);
+  color: inherit;
+  font-family: var(--ah-font-mono);
+  font-variation-settings: "wdth" var(--ah-wdth-mono);
+  font-size: var(--ah-size-small);
+  text-underline-offset: 4px;
+  text-decoration-thickness: var(--ah-bw);
+}
+.log { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ah-s2); }
+.log .actions { align-self: stretch; }
+.actionEnd { display: inline-flex; align-items: center; gap: var(--ah-s2); flex: none; }
+.more {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ah-ink-2);
+  font: inherit;
+  font-size: var(--ah-size-small);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.more:focus-visible { outline: 2px solid var(--ah-ink); outline-offset: 2px; }
