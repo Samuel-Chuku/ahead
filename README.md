@@ -604,6 +604,9 @@ pnpm --filter web dev
 reentrancy guard, and the key sums), and confirms a test fails: 86 do. The other is a redundant guard: a signature that
 recovers to no one already matches neither the root key nor any session.
 
+The fork suites read Aevum's public RPC. If it is slow or one of its nodes is down they can time out: run them again.
+`make check` runs them last, so everything else has already been checked.
+
 The counts above are checked in CI by [`tools/check-claims.mjs`](tools/check-claims.mjs), so they can't go out of date.
 
 ---

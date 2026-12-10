@@ -48,7 +48,7 @@ export async function forkArgs(rpcUrl: string, chainId: number): Promise<string[
 }
 
 /** Starts anvil (Shanghai) on a free port with extra args, and waits until it answers. */
-export async function startAnvil(extra: string[] = [], readyTimeoutMs = 60_000): Promise<Anvil> {
+export async function startAnvil(extra: string[] = [], readyTimeoutMs = 180_000): Promise<Anvil> {
   const port = await freePort();
   // anvil logs to a file, not a pipe: a pipe nobody drains (e.g. while a test blocks) can fill and stall anvil.
   const logPath = join(mkdtempSync(join(tmpdir(), "ahead-anvil-")), "anvil.log");
@@ -91,7 +91,7 @@ export interface DeployOut {
 }
 
 /** Runs a Makefile target from the repo root (the Phase 1 deploy) and parses the addresses it prints. */
-export function makeDeploy(target: "deploy-local" | "deploy-fork", vars: Record<string, string>, timeoutMs = 300_000): Promise<DeployOut> {
+export function makeDeploy(target: "deploy-local" | "deploy-fork", vars: Record<string, string>, timeoutMs = 900_000): Promise<DeployOut> {
   return new Promise((res, rej) => {
     const c = spawn("make", [target, ...Object.entries(vars).map(([k, v]) => `${k}=${v}`)], { cwd: REPO_DIR, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";

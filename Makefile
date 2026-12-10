@@ -39,15 +39,18 @@ test: ## Unit tests (local, no network)
 # Forks start a few blocks behind the head: the public RPC is several nodes, and one that hasn't reached the newest
 # block yet refuses to fork from it. A young local chain is forked from its head.
 FORK_URL    ?= $(AEVUM_RPC)
+# The public RPC can be slow: wait up to two minutes for an answer.
+export ETH_RPC_TIMEOUT ?= 120
 fork_block   = $$(n=$$(cast block-number --rpc-url $(1)); test $$n -gt 20 && echo $$((n - 20)) || echo $$n)
 test-fork: ## Tests against the real tUSD8 on a fork of Aevum (no funds needed). FORK_URL to override
-	cd contracts && forge test --match-path 'test/fork/*' --fork-url $(FORK_URL) --fork-block-number $(call fork_block,$(FORK_URL)) -vv
+	cd contracts && forge test --match-path 'test/fork/*' --fork-url $(FORK_URL) --fork-block-number $(call fork_block,$(FORK_URL)) --fork-retries 10 --rpc-timeout $(ETH_RPC_TIMEOUT) -vv
 
-check: build test test-fork ## Contracts (unit and fork), typecheck, agent and web tests, and the numbers we publish
+check: build test ## Contracts (unit and fork), typecheck, agent and web tests, and the numbers we publish
 	pnpm -r typecheck
 	pnpm --filter agent test
 	pnpm --filter web test
 	node tools/check-claims.mjs
+	$(MAKE) test-fork
 
 test-sim: ## The simulator's headless suite (a few minutes)
 	pnpm --filter agent test:sim
