@@ -189,6 +189,50 @@ export interface PoolBody {
   rows: PoolRow[];
 }
 
+/** An owner action on the pool, from its event. `by` is "watchdog" when the watchdog's session key sent it. */
+export interface ControlEvent extends TxPoint {
+  event: "AgentSet" | "AgentRevoked" | "Paused" | "Unpaused" | "LimitsSet" | "WrittenOff" | "OwnershipTransferred";
+  args: Record<string, string>;
+  by: "watchdog" | null;
+}
+export interface ControlsBody {
+  asOfBlock: number;
+  controls: ControlEvent[];
+}
+
+/** The pool owner's ERC-4337 smart account and the watchdog's session on it (GET /watchdog). */
+export interface WatchdogBody {
+  armed: boolean;
+  session: {
+    account: string;
+    owner: string;
+    root: string;
+    key: string;
+    target: string;
+    selectors: string[];
+    selectorNames: string[];
+    validAfter: number;
+    validUntil: number;
+    revoked: boolean;
+    /** Native wei in the EntryPoint for the account's gas. */
+    deposit: string;
+  } | null;
+  rules: { rule: string; description: string }[];
+  dailyPrincipalLimit?: string;
+  lastCheckAt?: number | null;
+  watchingFromBlock?: number | null;
+  actions: {
+    key: string;
+    createdAt: number;
+    kind: "revoke" | "drill";
+    rule: string;
+    reason: string;
+    txHash: string | null;
+    status: "sending" | "sent" | "failed";
+    error: string | null;
+  }[];
+}
+
 /** An error the agent returned, with its code (`rate_limited`, `index_stale`, …) and HTTP status. */
 export class AgentError extends Error {
   constructor(
@@ -239,6 +283,8 @@ export const agent = {
   days: (m: string, days = 35) => call<DaysBody>(`/merchants/${m}/days?days=${days}`),
   features: (m: string) => call<FeaturesBody>(`/merchants/${m}/features`),
   pool: (limit = 50) => call<PoolBody>(`/pool?limit=${limit}`),
+  controls: (limit = 50) => call<ControlsBody>(`/controls?limit=${limit}`),
+  watchdog: () => call<WatchdogBody>("/watchdog"),
   purchases: (payer: string, limit = 50) => call<PurchasesPage>(`/payers/${payer}/purchases?limit=${limit}`),
   decisions: (limit = 100) => call<DecisionsBody>(`/decisions?limit=${limit}`),
   shops: () => call<ShopsBody>("/merchants"),

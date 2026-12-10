@@ -4,7 +4,8 @@ import { aheadDeployment, aheadPoolAbi } from "@aevum-kit/aevum";
 import { useQuery } from "@tanstack/react-query";
 import type { Address } from "viem";
 import { useReadContracts } from "wagmi";
-import { controlActions, type PoolLimits } from "@/lib/controls";
+import { agent } from "@/lib/agent";
+import { controlActions, controlEvents, type PoolLimits } from "@/lib/controls";
 import { useNetwork } from "@/lib/network";
 import { EXPLORER_API, EXPLORER_CHAIN_ID } from "@/lib/tx";
 
@@ -35,14 +36,21 @@ export function useControls() {
     query: { enabled: Boolean(pool), ...REFRESH },
   });
 
+  // The pool's own events, from the agent's index: they show the action whoever made it, a plain owner key, the
+  // owner's smart account (root key or the watchdog's session) or anything else. Explorer fallback for old agents.
   const history = useQuery({
-    queryKey: ["explorer", "controls", pool],
-    enabled: Boolean(pool) && chainId === EXPLORER_CHAIN_ID,
+    queryKey: ["agent", "controls", pool],
+    enabled: Boolean(pool),
     ...REFRESH,
     queryFn: async () => {
-      const res = await fetch(`${EXPLORER_API}/addresses/${pool}/transactions?filter=to`);
-      if (!res.ok) throw new Error(`explorer ${res.status}`);
-      return controlActions(((await res.json()) as { items?: unknown }).items);
+      try {
+        return controlEvents((await agent.controls(50)).controls);
+      } catch (err) {
+        if (chainId !== EXPLORER_CHAIN_ID) throw err;
+        const res = await fetch(`${EXPLORER_API}/addresses/${pool}/transactions?filter=to`);
+        if (!res.ok) throw new Error(`explorer ${res.status}`);
+        return controlActions(((await res.json()) as { items?: unknown }).items);
+      }
     },
   });
 

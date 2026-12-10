@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { agentStanding, controlActions, duration, EXPIRING_WITHIN_S, timeLeft } from "./controls.ts";
+import { describe, it, test } from "node:test";
+import { agentStanding, controlActions, controlEvents, duration, EXPIRING_WITHIN_S, timeLeft } from "./controls.ts";
 
 describe("the agent's standing", () => {
   const now = 1_800_000_000;
@@ -56,4 +56,21 @@ describe("the owner's control actions, from the explorer", () => {
     assert.deepEqual(controlActions(null), []);
     assert.deepEqual(controlActions({ items: [] }), []);
   });
+});
+
+test("control events: the pool's own events become actions, the deploy-time owner is skipped, the watchdog is named", () => {
+  const z = "0x0000000000000000000000000000000000000000";
+  const rows: { event: string; txHash: string; blockTime: number; args: Record<string, string>; by: "watchdog" | null }[] = [
+    { event: "AgentRevoked", txHash: "0xa", blockTime: 30, args: { agent: "0x1" }, by: "watchdog" },
+    { event: "OwnershipTransferred", txHash: "0xb", blockTime: 20, args: { previousOwner: "0x4b11", newOwner: "0xacc" }, by: null },
+    { event: "Deposit", txHash: "0xc", blockTime: 15, args: {}, by: null },
+    { event: "OwnershipTransferred", txHash: "0xd", blockTime: 10, args: { previousOwner: z, newOwner: "0x4b11" }, by: null },
+  ];
+  assert.deepEqual(
+    controlEvents(rows).map((a) => [a.label, a.by]),
+    [
+      ["Agent revoked", "watchdog"],
+      ["Owner changed", null],
+    ],
+  );
 });

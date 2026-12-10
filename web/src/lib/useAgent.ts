@@ -37,6 +37,9 @@ export const useDecisions = () => useQuery({ queryKey: ["agent", "decisions"], q
 export const usePurchases = (payer: string | null | undefined) =>
   useQuery({ queryKey: ["agent", "purchases", key(payer)], queryFn: () => agent.purchases(payer!, 50), enabled: Boolean(payer), ...POLL });
 
+/** The pool owner's smart account and the watchdog's session (refreshes every 15 seconds). */
+export const useWatchdog = () => useQuery({ queryKey: ["agent", "watchdog"], queryFn: agent.watchdog, ...POLL, refetchInterval: 15_000 });
+
 export const usePoolLedger = () => useQuery({ queryKey: ["agent", "pool"], queryFn: () => agent.pool(50), ...POLL });
 
 /** Every shop registered on the checkout, with the names shops gave themselves. */

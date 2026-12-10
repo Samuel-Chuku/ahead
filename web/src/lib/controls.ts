@@ -66,6 +66,29 @@ export interface ControlAction {
   hash: string;
   /** Unix seconds. */
   at: number;
+  /** "watchdog" when the watchdog agent's session key did it. */
+  by?: "watchdog" | null;
+}
+
+/** The pool's own control events (agent API GET /controls) as actions, newest first. */
+const EVENT_METHOD: Record<string, string> = {
+  AgentSet: "setAgent",
+  AgentRevoked: "revokeAgent",
+  Paused: "pause",
+  Unpaused: "unpause",
+  LimitsSet: "setLimits",
+  WrittenOff: "writeOff",
+  OwnershipTransferred: "transferOwnership",
+};
+export function controlEvents(rows: { event: string; txHash: string; blockTime: number; args: Record<string, string>; by: "watchdog" | null }[]): ControlAction[] {
+  return rows.flatMap((r) => {
+    const method = EVENT_METHOD[r.event];
+    if (!method) return [];
+    // The pool's first owner is set at deploy (from the zero address): not an action worth listing.
+    if (r.event === "OwnershipTransferred" && /^0x0+$/.test(r.args.previousOwner ?? "")) return [];
+    const label = r.event === "OwnershipTransferred" ? "Owner changed" : CONTROL_LABELS[method]!;
+    return [{ method, label, hash: r.txHash, at: r.blockTime, by: r.by }];
+  });
 }
 
 /**

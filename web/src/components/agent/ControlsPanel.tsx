@@ -10,6 +10,8 @@ import { agentStanding, duration, timeLeft, type AgentStanding } from "@/lib/con
 import { back, bpsPercent, clock, dayMonth, shortAddress, withUnit } from "@/lib/format";
 import { addressUrl } from "@/lib/tx";
 import s from "./Controls.module.css";
+import { useWatchdog } from "@/lib/useAgent";
+import { OwnerAccountPanel } from "./OwnerAccountPanel";
 import { useControls } from "./useControls";
 
 const STANDING: Record<AgentStanding, [ChipVariant, string, string]> = {
@@ -39,6 +41,7 @@ function useMinuteClock(): number | null {
 export function ControlsPanel() {
   const { state, reads, history, chainId } = useControls();
   const now = useMinuteClock();
+  const watchdog = useWatchdog();
 
   if (reads.isPending) return <Loading heights={[200]} />;
   if (!state) return <RegionError error={reads.error} onRetry={() => reads.refetch()} />;
@@ -47,6 +50,7 @@ export function ControlsPanel() {
   const [variant, label, teach] = STANDING[standing];
   const l = state.limits;
   const agentLink = addressUrl(chainId, state.agent);
+  const ownerIsAccount = Boolean(watchdog.data?.session && watchdog.data.session.account.toLowerCase() === state.owner.toLowerCase());
 
   return (
     <section className={s.wrap} aria-labelledby="agent-controls">
@@ -82,7 +86,10 @@ export function ControlsPanel() {
           </div>
           <div>
             <dt className="ah-label">Owner</dt>
-            <dd>{shortAddress(state.owner)}</dd>
+            <dd>
+              {shortAddress(state.owner)}
+              {ownerIsAccount ? " · smart account" : ""}
+            </dd>
           </div>
         </dl>
       </div>
@@ -107,12 +114,10 @@ export function ControlsPanel() {
 
       <div className={s.history}>
         <span className="ah-label">The owner&apos;s controls, on chain</span>
-        {history.isPending && chainId !== 44005 ? (
-          <p className={s.teach}>The control history is read from the Aevum explorer, so it shows on Aevum testnet only.</p>
-        ) : history.isPending ? (
+        {history.isPending ? (
           <Loading heights={[40, 40, 40]} />
         ) : history.isError ? (
-          <p className={s.teach}>The explorer didn&apos;t answer, so the history can&apos;t show right now. The permission and limits above are read from the chain.</p>
+          <p className={s.teach}>The history didn&apos;t load right now. The permission and limits above are read from the chain.</p>
         ) : history.data.length === 0 ? (
           <p className={s.teach}>No revokes, pauses or renewals yet.</p>
         ) : (
@@ -120,7 +125,10 @@ export function ControlsPanel() {
             {history.data.slice(0, 6).map((a) => (
               <li key={a.hash} className={s.action} data-method={a.method}>
                 <span className={s.actionText}>
-                  <span className={s.actionLabel}>{a.label}</span>
+                  <span className={s.actionLabel}>
+                    {a.label}
+                    {a.by === "watchdog" ? " · by the watchdog" : ""}
+                  </span>
                   <span className={s.actionTime}>
                     {dayMonth(a.at)} · {clock(a.at)}
                   </span>
@@ -132,6 +140,7 @@ export function ControlsPanel() {
         )}
       </div>
       </div>
+      <OwnerAccountPanel />
     </section>
   );
 }
