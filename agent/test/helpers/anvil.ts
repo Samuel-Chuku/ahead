@@ -38,6 +38,15 @@ async function rpc(url: string, method: string, params: unknown[] = []): Promise
 }
 export { rpc };
 
+/**
+ * anvil arguments for a fork of `rpcUrl`, a few blocks behind its head: Aevum's public RPC is several nodes, and
+ * one that hasn't reached the newest block yet refuses to fork from it.
+ */
+export async function forkArgs(rpcUrl: string, chainId: number): Promise<string[]> {
+  const head = Number(await rpc(rpcUrl, "eth_blockNumber"));
+  return ["--fork-url", rpcUrl, "--fork-block-number", String(head - 20), "--chain-id", String(chainId)];
+}
+
 /** Starts anvil (Shanghai) on a free port with extra args, and waits until it answers. */
 export async function startAnvil(extra: string[] = [], readyTimeoutMs = 60_000): Promise<Anvil> {
   const port = await freePort();

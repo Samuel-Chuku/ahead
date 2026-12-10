@@ -9,7 +9,7 @@ import { fundingEdges, salesFor } from "../../src/indexer/queries";
 import { aheadStreams, Indexer } from "../../src/indexer/sync";
 import { RpcClient, viemReader } from "../../src/rpc/client";
 import { SqliteStore } from "../../src/store/sqlite";
-import { demoOk, makeDeploy, rpc, salesSummary, startAnvil, tmpWalletPath, type Anvil, type DeployOut } from "../helpers/anvil";
+import { demoOk, forkArgs, makeDeploy, rpc, salesSummary, startAnvil, tmpWalletPath, type Anvil, type DeployOut } from "../helpers/anvil";
 import { tmpDb } from "../helpers/setup";
 
 const AEVUM_RPC = process.env.AEVUM_RPC ?? "https://rpc-test.qday.info";
@@ -25,7 +25,7 @@ let washBuyers: string[];
 const salesOut: Record<string, ReturnType<typeof salesSummary>> = {};
 
 beforeAll(async () => {
-  fork = await startAnvil(["--fork-url", AEVUM_RPC, "--chain-id", "440050"]);
+  fork = await startAnvil(await forkArgs(AEVUM_RPC, 440050));
   const walletsPath = tmpWalletPath();
   env = { AHEAD_WALLETS: walletsPath, FORK_RPC: fork.url };
   await demoOk("wallets", [], env);

@@ -16,7 +16,7 @@ import { AgentMonitor } from "../../src/underwriter/agentStatus";
 import { viemPoolReader, type Offer } from "../../src/underwriter/chain";
 import { rationaleWriter } from "../../src/underwriter/llm";
 import { recoverOfferSigner, Underwriter, type OfferResult } from "../../src/underwriter/service";
-import { demoOk, makeDeploy, rpc, salesSummary, startAnvil, tmpWalletPath, type Anvil, type DeployOut } from "../helpers/anvil";
+import { demoOk, forkArgs, makeDeploy, rpc, salesSummary, startAnvil, tmpWalletPath, type Anvil, type DeployOut } from "../helpers/anvil";
 import { tmpDb } from "../helpers/setup";
 
 const AEVUM_RPC = process.env.AEVUM_RPC ?? "https://rpc-test.qday.info";
@@ -44,7 +44,7 @@ async function send(account: PrivateKeyAccount, address: Address, functionName: 
 }
 
 beforeAll(async () => {
-  fork = await startAnvil(["--fork-url", AEVUM_RPC, "--chain-id", String(CHAIN_ID)]);
+  fork = await startAnvil(await forkArgs(AEVUM_RPC, CHAIN_ID));
   const walletsPath = tmpWalletPath();
   env = { AHEAD_WALLETS: walletsPath, FORK_RPC: fork.url };
   await demoOk("wallets", [], env);
