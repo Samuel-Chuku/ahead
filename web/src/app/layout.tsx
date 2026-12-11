@@ -29,8 +29,12 @@ const archivoArrows = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://ahead.samu3l.online"),
   title: { default: "Ahead", template: "%s · Ahead" },
   description: "Working capital for merchants who sell in stablecoins, repaid as a share of each sale.",
+  // The preview image itself is app/opengraph-image.png, which Next.js adds to every page.
+  openGraph: { siteName: "Ahead", type: "website" },
+  twitter: { card: "summary_large_image" },
   icons: { icon: { url: "/brand/favicon.svg", type: "image/svg+xml" } },
 };
 
